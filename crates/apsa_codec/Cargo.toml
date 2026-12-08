@@ -11,9 +11,13 @@ description = "Positional binary codec for the Apsa framework"
 default = ["derive"]
 std = []
 derive = ["dep:apsa_codec_derive"]
+bytes = ["dep:bytes"]
+uuid = ["dep:uuid"]
 
 [dependencies]
 apsa_codec_derive = { workspace = true, optional = true }
+bytes = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 divan.workspace = true
@@ -26,6 +30,11 @@ harness = false
 name = "std_collections"
 path = "tests/std_collections.rs"
 required-features = ["std"]
+
+[[test]]
+name = "extras"
+path = "tests/extras.rs"
+required-features = ["bytes", "uuid"]
 
 [lints]
 workspace = true

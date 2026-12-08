@@ -567,3 +567,45 @@ tuple!(A, B, C);
 tuple!(A, B, C, D);
 tuple!(A, B, C, D, E);
 tuple!(A, B, C, D, E, F);
+
+#[cfg(feature = "bytes")]
+impl Encode for bytes::Bytes {
+    #[inline]
+    fn encode(&self, w: &mut Writer) {
+        w.len_prefixed(self);
+    }
+
+    #[inline]
+    fn size_hint_bytes(&self) -> Option<usize> {
+        varint_len(self.len() as u64).checked_add(self.len())
+    }
+}
+
+#[cfg(feature = "bytes")]
+impl Decode<'_> for bytes::Bytes {
+    #[inline]
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        r.len_prefixed().map(Self::copy_from_slice)
+    }
+}
+
+#[cfg(feature = "uuid")]
+impl Encode for uuid::Uuid {
+    #[inline]
+    fn encode(&self, w: &mut Writer) {
+        w.bytes(self.as_bytes());
+    }
+
+    #[inline]
+    fn size_hint_bytes(&self) -> Option<usize> {
+        Some(16)
+    }
+}
+
+#[cfg(feature = "uuid")]
+impl Decode<'_> for uuid::Uuid {
+    #[inline]
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        r.array().map(Self::from_bytes)
+    }
+}

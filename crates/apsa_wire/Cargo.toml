@@ -1,0 +1,17 @@
+[package]
+name = "apsa_wire"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Framing, headers and envelopes for the Apsa RPC protocol"
+
+[dependencies]
+apsa_codec = { workspace = true, features = ["bytes", "uuid"] }
+bytes.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

@@ -12,7 +12,7 @@ use lsp_types::{
 use crate::highlight::{HighlightKind, highlight};
 
 #[derive(Debug, thiserror::Error)]
-pub enum ServerError {
+pub enum Error {
     #[error("lsp protocol error: {0}")]
     Protocol(#[from] lsp_server::ProtocolError),
     #[error("io error: {0}")]
@@ -29,7 +29,7 @@ struct Document {
     version: Option<i32>,
 }
 
-pub fn serve() -> Result<(), ServerError> {
+pub fn serve() -> Result<(), Error> {
     let (connection, io_threads) = Connection::stdio();
     let (initialize_id, _params) = connection.initialize_start()?;
     let result = InitializeResult {
@@ -82,7 +82,7 @@ fn capabilities() -> ServerCapabilities {
     }
 }
 
-fn handle_request(connection: &Connection, documents: &HashMap<String, Document>, request: Request) -> Result<(), ServerError> {
+fn handle_request(connection: &Connection, documents: &HashMap<String, Document>, request: Request) -> Result<(), Error> {
     match request.method.as_str() {
         "textDocument/semanticTokens/full" => {
             let Request { id, params, .. } = request;
@@ -120,7 +120,7 @@ fn handle_notification(
     connection: &Connection,
     documents: &mut HashMap<String, Document>,
     notification: Notification,
-) -> Result<bool, ServerError> {
+) -> Result<bool, Error> {
     match notification.method.as_str() {
         "textDocument/didOpen" => {
             if let Ok(params) = serde_json::from_value::<DidOpenTextDocumentParams>(notification.params) {
@@ -153,7 +153,7 @@ fn handle_notification(
     Ok(false)
 }
 
-fn publish(connection: &Connection, uri: Uri, document: &Document) -> Result<(), ServerError> {
+fn publish(connection: &Connection, uri: Uri, document: &Document) -> Result<(), Error> {
     let diagnostics = crate::diagnostic::diagnostics(&document.text, uri.as_str());
     let params = PublishDiagnosticsParams { uri, diagnostics, version: document.version };
     send(connection, Notification::new("textDocument/publishDiagnostics".to_owned(), params).into())
@@ -196,6 +196,6 @@ fn semantic_token_type(kind: HighlightKind) -> lsp_types::SemanticTokenType {
     }
 }
 
-fn send(connection: &Connection, message: Message) -> Result<(), ServerError> {
-    connection.sender.send(message).map_err(|_| ServerError::Disconnected)
+fn send(connection: &Connection, message: Message) -> Result<(), Error> {
+    connection.sender.send(message).map_err(|_| Error::Disconnected)
 }
