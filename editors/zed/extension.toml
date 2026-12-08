@@ -1,8 +1,8 @@
 id = "apsa"
-name = "APSA"
+name = "Apsa"
 version = "0.1.0"
 schema_version = 1
-description = "APSA schema language support."
+description = "Apsa schema language support."
 repository = "https://github.com/shllcd/apsa"
 authors = ["shllcd"]
 themes = []
@@ -16,11 +16,11 @@ version = "0.7.0"
 
 [grammars.apsa]
 repository = "https://github.com/shllcd/apsa"
-rev = "main"
+rev = "42c20e0c840731253efb8a0db3ccb29add99e610"
 path = "editors/tree-sitter-apsa"
 
 [language_servers.apsa_lsp]
-language = "APSA"
+language = "Apsa"
 languages = []
 
 [language_servers.apsa_lsp.language_ids]

@@ -1,4 +1,4 @@
-name = "APSA"
+name = "Apsa"
 grammar = "apsa"
 path_suffixes = ["apsa"]
 line_comments = ["// "]

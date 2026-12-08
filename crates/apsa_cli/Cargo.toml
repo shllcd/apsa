@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Command-line interface for the APSA framework"
+description = "Command-line interface for the Apsa framework"
 
 [[bin]]
 name = "apsa"
