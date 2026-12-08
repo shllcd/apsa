@@ -46,6 +46,11 @@ impl TasksReport {
     pub fn timed_out(&self) -> usize {
         self.timed_out
     }
+
+    #[must_use]
+    pub fn into_failures(self) -> Vec<TaskFailure> {
+        self.failures
+    }
 }
 
 #[derive(Debug)]

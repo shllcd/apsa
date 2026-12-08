@@ -7,15 +7,14 @@ use crate::error::{Code, RpcError};
 use crate::lifecycle::time::{self, Completion};
 
 pub async fn within(cx: &Ctx, call: impl Future<Output = Result<Response, RpcError>>) -> Result<Response, RpcError> {
-    let Some(remaining_ms) = cx.remaining_ms() else {
-        return call.await;
-    };
-    if remaining_ms == 0 {
-        return Err(exceeded());
-    }
-    match time::within_ms(remaining_ms, call).await {
-        Completion::Finished(result) => result,
-        Completion::TimedOut => Err(exceeded()),
+    let call = std::pin::pin!(call);
+    match cx.remaining_ms() {
+        None => call.await,
+        Some(0) => Err(exceeded()),
+        Some(remaining_ms) => match time::within_ms(remaining_ms, call).await {
+            Completion::Finished(result) => result,
+            Completion::TimedOut => Err(exceeded()),
+        },
     }
 }
 
