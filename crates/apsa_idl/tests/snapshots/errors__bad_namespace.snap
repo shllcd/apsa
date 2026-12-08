@@ -1,0 +1,5 @@
+---
+source: crates/apsa_idl/tests/errors.rs
+expression: "render(include_str!(\"fixtures/invalid/bad_namespace.apsa\"))"
+---
+namespace `Notes.V1` must be dot-separated lowercase identifiers

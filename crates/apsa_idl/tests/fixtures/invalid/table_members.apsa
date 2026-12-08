@@ -1,0 +1,13 @@
+namespace app;
+
+table Post pk=missing {
+  1: id: uuid;
+  2: tags: vec<str(max=32), max=16>;
+
+  reference author to Ghost(id);
+  reference author to Post(missing) cascade;
+  index by_tags (tags[], id) unique;
+  index by_tags (tags[]) unique;
+  bucket body key=missing max=0;
+  bucket body key=id;
+}

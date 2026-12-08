@@ -1,0 +1,8 @@
+namespace app;
+
+table User pk=id {
+  1: id: uuid;
+  2: name: string;
+  2: email: string;
+  reserved 3, 3;
+}

@@ -1,0 +1,41 @@
+namespace notes.v1;
+
+import "common.apsa";
+
+/// Visibility of a note.
+enum Visibility : u8 {
+  /// Only the author can read the note.
+  Private = 0,
+  Public = 1,
+}
+
+union NoteError {
+  1: NotFound { 1: id: uuid; }
+  2: QuotaExceeded {
+    1: limit: u32;
+  }
+}
+
+table CreateNoteReq {
+  1: title: string;
+  2: visibility: Visibility = Visibility.Private;
+  3: tags: [string];
+  4: body: bytes;
+  reserved 5, 6;
+}
+
+table Note {
+  1: id: uuid;
+  2: title: str(max=200);
+  3: visibility: Visibility = Visibility.Private;
+  4: created: time;
+  5: updated: time?;
+  reserved 6;
+}
+
+service Notes {
+  /// Lists notes.
+  @idempotent
+  rpc List @1 (common.PageReq) -> common.Page<Note>;
+  rpc Create @2 (CreateNoteReq) -> Note throws NoteError;
+}

@@ -1,0 +1,9 @@
+---
+source: crates/apsa_idl/tests/errors.rs
+expression: "render(include_str!(\"fixtures/invalid/unknown_type.apsa\"))"
+---
+table `Note` field `author`: unknown type `Author`
+table `Note` field `state`: unknown type `Missing`
+table `Note` field `state`: default value is not compatible with type `Missing`
+table `Note` field `tags`: vector max must be positive
+table `Note` field `tags`: unknown type `Ghost`

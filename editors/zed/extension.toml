@@ -1,0 +1,30 @@
+id = "apsa"
+name = "APSA"
+version = "0.1.0"
+schema_version = 1
+description = "APSA schema language support."
+repository = "https://github.com/shllcd/apsa"
+authors = ["shllcd"]
+themes = []
+icon_themes = []
+languages = ["languages/apsa"]
+capabilities = []
+
+[lib]
+kind = "Rust"
+version = "0.7.0"
+
+[grammars.apsa]
+repository = "https://github.com/shllcd/apsa"
+rev = "main"
+path = "editors/tree-sitter-apsa"
+
+[language_servers.apsa_lsp]
+language = "APSA"
+languages = []
+
+[language_servers.apsa_lsp.language_ids]
+
+[context_servers]
+
+[slash_commands]

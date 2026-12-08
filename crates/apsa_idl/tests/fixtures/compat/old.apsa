@@ -1,0 +1,29 @@
+namespace app;
+
+enum State : u8 {
+  Draft = 0,
+  Published = 1,
+}
+
+union Failure {
+  1: Missing { 1: id: uuid; }
+  2: Denied { 1: reason: string; }
+}
+
+table User {
+  1: id: uuid;
+  2: name: string;
+  3: state: State = State.Draft;
+  reserved 4;
+}
+
+service Users {
+  @idempotent
+  rpc Get @1 (uuid) -> User;
+  rpc Create @2 (User) -> User throws Failure;
+}
+
+queue Jobs {
+  job Notify @1 { 1: user: uuid; };
+  job Flush @2 { 1: table: string; };
+}

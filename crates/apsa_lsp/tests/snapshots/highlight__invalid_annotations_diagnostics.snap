@@ -1,0 +1,11 @@
+---
+source: crates/apsa_lsp/tests/highlight.rs
+expression: rendered
+---
+0:0:0 enum `State`: duplicate variant `Draft`
+0:0:0 enum `State`: variant `Huge` value 300 does not fit the backing type
+0:0:0 table `T` field `note`: annotation `@idempotent` is not allowed on a field
+0:0:0 service `S` method `Do`: annotation `@retries` is not allowed on an rpc method
+0:0:0 service `S` method `Bad`: throws type `T` is not a union
+0:0:0 queue `Q` job `Go`: lease must be positive
+0:0:0 queue `Q` job `Go`: dedup field `missing` is not a field

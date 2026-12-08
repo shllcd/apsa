@@ -1,0 +1,346 @@
+---
+source: crates/apsa_idl/tests/parse.rs
+expression: "format!(\"{schema:#?}\")"
+---
+Schema {
+    namespace: "blog",
+    imports: [],
+    items: [
+        Enum(
+            Enum {
+                name: "PostState",
+                backing: U8,
+                variants: [
+                    EnumVariant {
+                        name: "Draft",
+                        value: 0,
+                        annotations: [],
+                        doc: None,
+                    },
+                    EnumVariant {
+                        name: "Published",
+                        value: 1,
+                        annotations: [],
+                        doc: None,
+                    },
+                    EnumVariant {
+                        name: "Archived",
+                        value: 2,
+                        annotations: [],
+                        doc: None,
+                    },
+                ],
+                annotations: [],
+                doc: None,
+            },
+        ),
+        Table(
+            Table {
+                name: "users",
+                primary_key: Some(
+                    "id",
+                ),
+                fields: [
+                    Field {
+                        id: 1,
+                        name: "id",
+                        ty: Uuid,
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 2,
+                        name: "email",
+                        ty: Str {
+                            max: Some(
+                                320,
+                            ),
+                        },
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 3,
+                        name: "created",
+                        ty: Time,
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                ],
+                reserved: [],
+                references: [],
+                indexes: [],
+                buckets: [],
+                annotations: [],
+                doc: None,
+            },
+        ),
+        Table(
+            Table {
+                name: "posts",
+                primary_key: Some(
+                    "id",
+                ),
+                fields: [
+                    Field {
+                        id: 1,
+                        name: "id",
+                        ty: Uuid,
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 2,
+                        name: "author",
+                        ty: Uuid,
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 3,
+                        name: "slug",
+                        ty: Str {
+                            max: Some(
+                                96,
+                            ),
+                        },
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 4,
+                        name: "title",
+                        ty: Str {
+                            max: Some(
+                                200,
+                            ),
+                        },
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 5,
+                        name: "state",
+                        ty: Named {
+                            name: "PostState",
+                            args: [],
+                        },
+                        default: Some(
+                            Enum(
+                                "PostState.Draft",
+                            ),
+                        ),
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 6,
+                        name: "created",
+                        ty: Time,
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 7,
+                        name: "changed",
+                        ty: Time,
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 8,
+                        name: "cover",
+                        ty: Optional(
+                            Bytes,
+                        ),
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 9,
+                        name: "tags",
+                        ty: Vec {
+                            item: Str {
+                                max: Some(
+                                    32,
+                                ),
+                            },
+                            max: Some(
+                                16,
+                            ),
+                        },
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                ],
+                reserved: [
+                    10,
+                ],
+                references: [
+                    Reference {
+                        field: "author",
+                        table: "users",
+                        key: "id",
+                        is_cascade: true,
+                    },
+                ],
+                indexes: [
+                    Index {
+                        name: "by_slug",
+                        keys: [
+                            IndexKey {
+                                field: "slug",
+                                is_multi: false,
+                            },
+                        ],
+                        is_unique: true,
+                    },
+                    Index {
+                        name: "by_author",
+                        keys: [
+                            IndexKey {
+                                field: "author",
+                                is_multi: false,
+                            },
+                            IndexKey {
+                                field: "created",
+                                is_multi: false,
+                            },
+                        ],
+                        is_unique: false,
+                    },
+                    Index {
+                        name: "by_feed",
+                        keys: [
+                            IndexKey {
+                                field: "state",
+                                is_multi: false,
+                            },
+                            IndexKey {
+                                field: "changed",
+                                is_multi: false,
+                            },
+                        ],
+                        is_unique: false,
+                    },
+                    Index {
+                        name: "by_tag",
+                        keys: [
+                            IndexKey {
+                                field: "tags",
+                                is_multi: true,
+                            },
+                            IndexKey {
+                                field: "changed",
+                                is_multi: false,
+                            },
+                        ],
+                        is_unique: false,
+                    },
+                ],
+                buckets: [
+                    Bucket {
+                        name: "body",
+                        key: "id",
+                        max_bytes: Some(
+                            4194304,
+                        ),
+                    },
+                    Bucket {
+                        name: "preview",
+                        key: "id",
+                        max_bytes: Some(
+                            524288,
+                        ),
+                    },
+                ],
+                annotations: [],
+                doc: None,
+            },
+        ),
+        Queue(
+            Queue {
+                name: "Jobs",
+                jobs: [
+                    Job {
+                        name: "SendWelcome",
+                        ordinal: 1,
+                        fields: [
+                            Field {
+                                id: 1,
+                                name: "user_id",
+                                ty: Uuid,
+                                default: None,
+                                annotations: [],
+                                doc: None,
+                            },
+                            Field {
+                                id: 2,
+                                name: "email",
+                                ty: Str {
+                                    max: None,
+                                },
+                                default: None,
+                                annotations: [],
+                                doc: None,
+                            },
+                        ],
+                        annotations: [
+                            Retries {
+                                max_retries: 5,
+                            },
+                            Dedup {
+                                field: "user_id",
+                            },
+                        ],
+                        doc: None,
+                    },
+                    Job {
+                        name: "MakeThumbnail",
+                        ordinal: 2,
+                        fields: [
+                            Field {
+                                id: 1,
+                                name: "post_id",
+                                ty: Uuid,
+                                default: None,
+                                annotations: [],
+                                doc: None,
+                            },
+                            Field {
+                                id: 2,
+                                name: "width",
+                                ty: U16,
+                                default: None,
+                                annotations: [],
+                                doc: None,
+                            },
+                        ],
+                        annotations: [
+                            Lease {
+                                lease_ms: 300000,
+                            },
+                            Dedup {
+                                field: "post_id",
+                            },
+                        ],
+                        doc: None,
+                    },
+                ],
+                annotations: [],
+                doc: None,
+            },
+        ),
+    ],
+}

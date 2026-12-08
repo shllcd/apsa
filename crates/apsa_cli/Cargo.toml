@@ -1,0 +1,22 @@
+[package]
+name = "apsa_cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Command-line interface for the APSA framework"
+
+[[bin]]
+name = "apsa"
+path = "src/main.rs"
+
+[features]
+lsp = ["dep:apsa_lsp"]
+
+[dependencies]
+apsa_lsp = { workspace = true, optional = true }
+clap.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,5 @@
+---
+source: crates/apsa_idl/tests/errors.rs
+expression: render(source)
+---
+line 3, column 9: expected `:`

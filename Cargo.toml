@@ -1,0 +1,43 @@
+[workspace]
+members = ["crates/*", "xtask"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+apsa_idl = { path = "crates/apsa_idl", version = "0.1.0" }
+apsa_lsp = { path = "crates/apsa_lsp", version = "0.1.0" }
+clap = { version = "4.6.10", features = ["derive"] }
+insta = "1.49.0"
+lsp-server = "0.10.0"
+lsp-types = "0.97.0"
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "warn"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "symbols"

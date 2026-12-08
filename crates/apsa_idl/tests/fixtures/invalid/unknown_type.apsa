@@ -1,0 +1,8 @@
+namespace app;
+
+table Note pk=id {
+  1: id: uuid;
+  2: author: Author;
+  3: state: Missing = Missing.Draft;
+  4: tags: vec<Ghost, max=0>;
+}

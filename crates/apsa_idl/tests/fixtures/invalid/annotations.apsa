@@ -1,0 +1,24 @@
+namespace app;
+
+enum State : u8 {
+  Draft = 0,
+  Draft = 1,
+  Huge = 300,
+}
+
+table T pk=id {
+  1: id: uuid;
+  @idempotent
+  2: note: string;
+}
+
+service S {
+  @retries(5)
+  rpc Do @1 (T) -> T;
+  rpc Bad @2 (T) -> T throws T;
+}
+
+queue Q {
+  @lease(0s) @dedup(missing)
+  job Go @1 { 1: id: uuid; };
+}

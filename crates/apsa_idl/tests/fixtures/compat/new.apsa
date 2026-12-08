@@ -1,0 +1,32 @@
+namespace app;
+
+enum State : u8 {
+  Draft = 0,
+  Public = 1,
+  Archived = 2,
+}
+
+union Failure {
+  1: NotFound { 1: id: uuid; }
+  3: Expired { 1: at: time; }
+}
+
+table User {
+  1: id: uuid;
+  2: name: bytes;
+  3: state: State = State.Draft;
+  4: email: string?;
+  5: nickname: str = "anon";
+  reserved 7;
+}
+
+service Users {
+  rpc Fetch @1 (uuid) -> User;
+  @idempotent
+  rpc List @3 (User) -> User;
+}
+
+queue Jobs {
+  job SendNotify @1 { 1: user: time; };
+  job Cleanup @3 { 1: older_than: time; };
+}

@@ -1,0 +1,21 @@
+{
+  "name": "tree-sitter-apsa",
+  "version": "0.1.0",
+  "description": "Tree-sitter grammar for the APSA schema language",
+  "license": "MIT",
+  "keywords": [
+    "tree-sitter",
+    "apsa"
+  ],
+  "tree-sitter": [
+    {
+      "scope": "source.apsa",
+      "file-types": [
+        "apsa"
+      ]
+    }
+  ],
+  "devDependencies": {
+    "tree-sitter-cli": "^0.25.0"
+  }
+}

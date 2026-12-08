@@ -1,0 +1,48 @@
+namespace blog;
+
+enum PostState : u8 {
+  Draft = 0,
+  Published = 1,
+  Archived = 2,
+}
+
+table users pk=id {
+  1: id: uuid;
+  2: email: str(max=320);
+  3: created: time;
+}
+
+table posts pk=id {
+  1: id: uuid;
+  2: author: uuid;
+  3: slug: str(max=96);
+  4: title: str(max=200);
+  5: state: PostState = PostState.Draft;
+  6: created: time;
+  7: changed: time;
+  8: cover: bytes?;
+  9: tags: vec<str(max=32), max=16>;
+  reserved 10;
+
+  reference author to users(id) cascade;
+  index by_slug (slug) unique;
+  index by_author (author, created);
+  index by_feed (state, changed);
+  index by_tag (tags[], changed);
+  bucket body key=id max=4MiB;
+  bucket preview key=id max=512KiB;
+}
+
+queue Jobs {
+  @retries(5) @dedup(user_id)
+  job SendWelcome @1 {
+    1: user_id: uuid;
+    2: email: str;
+  };
+
+  @lease(5m) @dedup(post_id)
+  job MakeThumbnail @2 {
+    1: post_id: uuid;
+    2: width: u16;
+  };
+}

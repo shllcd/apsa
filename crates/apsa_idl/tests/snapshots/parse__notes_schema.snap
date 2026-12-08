@@ -1,0 +1,265 @@
+---
+source: crates/apsa_idl/tests/parse.rs
+expression: "format!(\"{schema:#?}\")"
+---
+Schema {
+    namespace: "notes.v1",
+    imports: [
+        Import {
+            path: "common.apsa",
+        },
+    ],
+    items: [
+        Enum(
+            Enum {
+                name: "Visibility",
+                backing: U8,
+                variants: [
+                    EnumVariant {
+                        name: "Private",
+                        value: 0,
+                        annotations: [],
+                        doc: Some(
+                            "Only the author can read the note.",
+                        ),
+                    },
+                    EnumVariant {
+                        name: "Public",
+                        value: 1,
+                        annotations: [],
+                        doc: None,
+                    },
+                ],
+                annotations: [],
+                doc: Some(
+                    "Visibility of a note.",
+                ),
+            },
+        ),
+        Union(
+            Union {
+                name: "NoteError",
+                variants: [
+                    UnionVariant {
+                        id: 1,
+                        name: "NotFound",
+                        fields: [
+                            Field {
+                                id: 1,
+                                name: "id",
+                                ty: Uuid,
+                                default: None,
+                                annotations: [],
+                                doc: None,
+                            },
+                        ],
+                        annotations: [],
+                        doc: None,
+                    },
+                    UnionVariant {
+                        id: 2,
+                        name: "QuotaExceeded",
+                        fields: [
+                            Field {
+                                id: 1,
+                                name: "limit",
+                                ty: U32,
+                                default: None,
+                                annotations: [],
+                                doc: None,
+                            },
+                        ],
+                        annotations: [],
+                        doc: None,
+                    },
+                ],
+                annotations: [],
+                doc: None,
+            },
+        ),
+        Table(
+            Table {
+                name: "CreateNoteReq",
+                primary_key: None,
+                fields: [
+                    Field {
+                        id: 1,
+                        name: "title",
+                        ty: Str {
+                            max: None,
+                        },
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 2,
+                        name: "visibility",
+                        ty: Named {
+                            name: "Visibility",
+                            args: [],
+                        },
+                        default: Some(
+                            Enum(
+                                "Visibility.Private",
+                            ),
+                        ),
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 3,
+                        name: "tags",
+                        ty: List(
+                            Str {
+                                max: None,
+                            },
+                        ),
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 4,
+                        name: "body",
+                        ty: Bytes,
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                ],
+                reserved: [
+                    5,
+                    6,
+                ],
+                references: [],
+                indexes: [],
+                buckets: [],
+                annotations: [],
+                doc: None,
+            },
+        ),
+        Table(
+            Table {
+                name: "Note",
+                primary_key: None,
+                fields: [
+                    Field {
+                        id: 1,
+                        name: "id",
+                        ty: Uuid,
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 2,
+                        name: "title",
+                        ty: Str {
+                            max: Some(
+                                200,
+                            ),
+                        },
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 3,
+                        name: "visibility",
+                        ty: Named {
+                            name: "Visibility",
+                            args: [],
+                        },
+                        default: Some(
+                            Enum(
+                                "Visibility.Private",
+                            ),
+                        ),
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 4,
+                        name: "created",
+                        ty: Time,
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                    Field {
+                        id: 5,
+                        name: "updated",
+                        ty: Optional(
+                            Time,
+                        ),
+                        default: None,
+                        annotations: [],
+                        doc: None,
+                    },
+                ],
+                reserved: [
+                    6,
+                ],
+                references: [],
+                indexes: [],
+                buckets: [],
+                annotations: [],
+                doc: None,
+            },
+        ),
+        Service(
+            Service {
+                name: "Notes",
+                methods: [
+                    Method {
+                        name: "List",
+                        ordinal: 1,
+                        input: Named {
+                            name: "common.PageReq",
+                            args: [],
+                        },
+                        output: Named {
+                            name: "common.Page",
+                            args: [
+                                Named {
+                                    name: "Note",
+                                    args: [],
+                                },
+                            ],
+                        },
+                        throws: None,
+                        annotations: [
+                            Idempotent,
+                        ],
+                        doc: Some(
+                            "Lists notes.",
+                        ),
+                    },
+                    Method {
+                        name: "Create",
+                        ordinal: 2,
+                        input: Named {
+                            name: "CreateNoteReq",
+                            args: [],
+                        },
+                        output: Named {
+                            name: "Note",
+                            args: [],
+                        },
+                        throws: Some(
+                            Named {
+                                name: "NoteError",
+                                args: [],
+                            },
+                        ),
+                        annotations: [],
+                        doc: None,
+                    },
+                ],
+                annotations: [],
+                doc: None,
+            },
+        ),
+    ],
+}
