@@ -10,7 +10,7 @@ pub use compat::{Change, Report, Severity, check};
 pub use diagnostic::{Diagnostic, Error, Position};
 pub use schema::{
     Annotation, Backing, Bucket, DefaultValue, Enum, EnumVariant, Field, Import, Index, IndexKey, Item, Job, Method, Queue, Reference,
-    RenameRule, Schema, Service, Table, Ty, Union, UnionVariant,
+    RenameRule, Schema, Service, Struct, Table, Ty, Union, UnionVariant,
 };
 pub use validate::validate;
 

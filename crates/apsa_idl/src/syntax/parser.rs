@@ -1,7 +1,7 @@
 use crate::diagnostic::{Diagnostic, Error};
 use crate::schema::{
     Annotation, Backing, Bucket, DefaultValue, Enum, EnumVariant, Field, Import, Index, IndexKey, Item, Job, Method, Queue, Reference,
-    RenameRule, Schema, Service, Table, Ty, Union, UnionVariant,
+    RenameRule, Schema, Service, Struct, Table, Ty, Union, UnionVariant,
 };
 use crate::syntax::lexer::{Token, TokenKind, lex};
 
@@ -17,15 +17,17 @@ struct Parser {
 impl Parser {
     fn parse_schema(&mut self) -> Result<Schema, Error> {
         self.expect_ident("namespace")?;
+        let position = self.peek().position;
         let namespace = self.parse_dotted_name()?;
         self.expect(TokenKind::Semicolon, "`;`")?;
 
         let mut imports = Vec::new();
         while self.at_ident("import") {
             self.bump();
+            let position = self.peek().position;
             let path = self.expect_string()?;
             self.expect(TokenKind::Semicolon, "`;`")?;
-            imports.push(Import { path });
+            imports.push(Import { path, position });
         }
 
         let mut items = Vec::new();
@@ -33,7 +35,7 @@ impl Parser {
             items.push(self.parse_item()?);
         }
 
-        Ok(Schema { namespace, imports, items })
+        Ok(Schema { namespace, imports, items, position })
     }
 
     fn parse_item(&mut self) -> Result<Item, Error> {
@@ -41,23 +43,49 @@ impl Parser {
         let annotations = self.parse_annotations()?;
         let word = self.expect_any_ident()?;
         match word.as_str() {
+            "struct" => Ok(Item::Struct(self.parse_struct(doc, annotations)?)),
             "table" => Ok(Item::Table(self.parse_table(doc, annotations)?)),
             "enum" => Ok(Item::Enum(self.parse_enum(doc, annotations)?)),
             "union" => Ok(Item::Union(self.parse_union(doc, annotations)?)),
             "service" => Ok(Item::Service(self.parse_service(doc, annotations)?)),
             "queue" => Ok(Item::Queue(self.parse_queue(doc, annotations)?)),
-            other => self.error(format!("expected `table`, `enum`, `union`, `service` or `queue`, found `{other}`")),
+            other => self.error(format!("expected `struct`, `table`, `enum`, `union`, `service` or `queue`, found `{other}`")),
         }
     }
 
-    fn parse_table(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Table, Error> {
+    fn parse_struct(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Struct, Error> {
+        let position = self.peek().position;
         let name = self.expect_any_ident()?;
-        let primary_key = if self.eat_ident("pk") {
-            self.expect(TokenKind::Equals, "`=`")?;
-            Some(self.expect_any_ident()?)
-        } else {
-            None
-        };
+        self.expect(TokenKind::BraceOpen, "`{`")?;
+
+        let mut fields = Vec::new();
+        let mut reserved = Vec::new();
+        loop {
+            if self.eat(&TokenKind::BraceClose) {
+                break;
+            }
+            let doc = self.take_doc();
+            let annotations = self.parse_annotations()?;
+            match self.peek().kind.clone() {
+                TokenKind::Number(_) => fields.push(self.parse_field(doc, annotations)?),
+                TokenKind::Ident(word) if word == "reserved" => {
+                    self.reject_metadata(&word, doc, &annotations)?;
+                    self.bump();
+                    reserved.extend(self.parse_reserved()?);
+                }
+                _ => return self.error("expected a field or `reserved`"),
+            }
+        }
+
+        Ok(Struct { name, fields, reserved, annotations, doc, position })
+    }
+
+    fn parse_table(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Table, Error> {
+        let position = self.peek().position;
+        let name = self.expect_any_ident()?;
+        self.expect_ident("pk")?;
+        self.expect(TokenKind::Equals, "`=`")?;
+        let primary_key = self.expect_any_ident()?;
         self.expect(TokenKind::BraceOpen, "`{`")?;
 
         let mut fields = Vec::new();
@@ -91,18 +119,19 @@ impl Parser {
             }
         }
 
-        Ok(Table { name, primary_key, fields, reserved, references, indexes, buckets, annotations, doc })
+        Ok(Table { name, primary_key, fields, reserved, references, indexes, buckets, annotations, doc, position })
     }
 
     fn parse_field(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Field, Error> {
         let id = self.expect_u16()?;
         self.expect(TokenKind::Colon, "`:`")?;
+        let position = self.peek().position;
         let name = self.expect_any_ident()?;
         self.expect(TokenKind::Colon, "`:`")?;
         let ty = self.parse_type()?;
         let default = if self.eat(&TokenKind::Equals) { Some(self.parse_default()?) } else { None };
         self.expect(TokenKind::Semicolon, "`;`")?;
-        Ok(Field { id, name, ty, default, annotations, doc })
+        Ok(Field { id, name, ty, default, annotations, doc, position })
     }
 
     fn parse_reserved(&mut self) -> Result<Vec<u16>, Error> {
@@ -115,6 +144,7 @@ impl Parser {
     }
 
     fn parse_reference(&mut self) -> Result<Reference, Error> {
+        let position = self.peek().position;
         let field = self.expect_any_ident()?;
         self.expect_ident("to")?;
         let table = self.parse_dotted_name()?;
@@ -123,10 +153,11 @@ impl Parser {
         self.expect(TokenKind::ParenClose, "`)`")?;
         let is_cascade = self.eat_ident("cascade");
         self.expect(TokenKind::Semicolon, "`;`")?;
-        Ok(Reference { field, table, key, is_cascade })
+        Ok(Reference { field, table, key, is_cascade, position })
     }
 
     fn parse_index(&mut self) -> Result<Index, Error> {
+        let position = self.peek().position;
         let name = self.expect_any_ident()?;
         self.expect(TokenKind::ParenOpen, "`(`")?;
         let mut keys = vec![self.parse_index_key()?];
@@ -136,7 +167,7 @@ impl Parser {
         self.expect(TokenKind::ParenClose, "`)`")?;
         let is_unique = self.eat_ident("unique");
         self.expect(TokenKind::Semicolon, "`;`")?;
-        Ok(Index { name, keys, is_unique })
+        Ok(Index { name, keys, is_unique, position })
     }
 
     fn parse_index_key(&mut self) -> Result<IndexKey, Error> {
@@ -151,6 +182,7 @@ impl Parser {
     }
 
     fn parse_bucket(&mut self) -> Result<Bucket, Error> {
+        let position = self.peek().position;
         let name = self.expect_any_ident()?;
         self.expect_ident("key")?;
         self.expect(TokenKind::Equals, "`=`")?;
@@ -162,10 +194,11 @@ impl Parser {
             None
         };
         self.expect(TokenKind::Semicolon, "`;`")?;
-        Ok(Bucket { name, key, max_bytes })
+        Ok(Bucket { name, key, max_bytes, position })
     }
 
     fn parse_enum(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Enum, Error> {
+        let position = self.peek().position;
         let name = self.expect_any_ident()?;
         self.expect(TokenKind::Colon, "`:`")?;
         let backing = match self.expect_any_ident()?.as_str() {
@@ -180,20 +213,22 @@ impl Parser {
         while !self.eat(&TokenKind::BraceClose) {
             let doc = self.take_doc();
             let annotations = self.parse_annotations()?;
+            let position = self.peek().position;
             let name = self.expect_any_ident()?;
             self.expect(TokenKind::Equals, "`=`")?;
             let value = self.expect_u32()?;
-            variants.push(EnumVariant { name, value, annotations, doc });
+            variants.push(EnumVariant { name, value, annotations, doc, position });
             if !self.eat(&TokenKind::Comma) {
                 self.expect(TokenKind::BraceClose, "`}`")?;
                 break;
             }
         }
 
-        Ok(Enum { name, backing, variants, annotations, doc })
+        Ok(Enum { name, backing, variants, annotations, doc, position })
     }
 
     fn parse_union(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Union, Error> {
+        let position = self.peek().position;
         let name = self.expect_any_ident()?;
         self.expect(TokenKind::BraceOpen, "`{`")?;
 
@@ -201,6 +236,7 @@ impl Parser {
         while !self.eat(&TokenKind::BraceClose) {
             let doc = self.take_doc();
             let annotations = self.parse_annotations()?;
+            let position = self.peek().position;
             let id = self.expect_u16()?;
             self.expect(TokenKind::Colon, "`:`")?;
             let name = self.expect_any_ident()?;
@@ -211,15 +247,16 @@ impl Parser {
                 let annotations = self.parse_annotations()?;
                 fields.push(self.parse_field(doc, annotations)?);
             }
-            variants.push(UnionVariant { id, name, fields, annotations, doc });
+            variants.push(UnionVariant { id, name, fields, annotations, doc, position });
             self.eat(&TokenKind::Semicolon);
             self.eat(&TokenKind::Comma);
         }
 
-        Ok(Union { name, variants, annotations, doc })
+        Ok(Union { name, variants, annotations, doc, position })
     }
 
     fn parse_service(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Service, Error> {
+        let position = self.peek().position;
         let name = self.expect_any_ident()?;
         self.expect(TokenKind::BraceOpen, "`{`")?;
 
@@ -228,6 +265,7 @@ impl Parser {
             let doc = self.take_doc();
             let annotations = self.parse_annotations()?;
             self.expect_ident("rpc")?;
+            let position = self.peek().position;
             let name = self.expect_any_ident()?;
             self.expect(TokenKind::At, "`@`")?;
             let ordinal = self.expect_u16()?;
@@ -238,13 +276,14 @@ impl Parser {
             let output = self.parse_type()?;
             let throws = if self.eat_ident("throws") { Some(self.parse_type()?) } else { None };
             self.expect(TokenKind::Semicolon, "`;`")?;
-            methods.push(Method { name, ordinal, input, output, throws, annotations, doc });
+            methods.push(Method { name, ordinal, input, output, throws, annotations, doc, position });
         }
 
-        Ok(Service { name, methods, annotations, doc })
+        Ok(Service { name, methods, annotations, doc, position })
     }
 
     fn parse_queue(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Queue, Error> {
+        let position = self.peek().position;
         let name = self.expect_any_ident()?;
         self.expect(TokenKind::BraceOpen, "`{`")?;
 
@@ -253,6 +292,7 @@ impl Parser {
             let doc = self.take_doc();
             let annotations = self.parse_annotations()?;
             self.expect_ident("job")?;
+            let position = self.peek().position;
             let name = self.expect_any_ident()?;
             self.expect(TokenKind::At, "`@`")?;
             let ordinal = self.expect_u16()?;
@@ -264,10 +304,10 @@ impl Parser {
                 fields.push(self.parse_field(doc, annotations)?);
             }
             self.eat(&TokenKind::Semicolon);
-            jobs.push(Job { name, ordinal, fields, annotations, doc });
+            jobs.push(Job { name, ordinal, fields, annotations, doc, position });
         }
 
-        Ok(Queue { name, jobs, annotations, doc })
+        Ok(Queue { name, jobs, annotations, doc, position })
     }
 
     fn parse_type(&mut self) -> Result<Ty, Error> {

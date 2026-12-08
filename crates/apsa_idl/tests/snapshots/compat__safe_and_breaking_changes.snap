@@ -7,10 +7,10 @@ safe: enum `State`: variant `Archived` (2) added
 safe: union `Failure`: variant 1 renamed from `Missing` to `NotFound`
 breaking: union `Failure`: variant 2 (`Denied`) removed
 safe: union `Failure`: variant 3 (`Expired`) added
-breaking: table `User`: field 2 (`name`) type changed from `string` to `bytes`
-breaking: table `User`: field 4 (`email`) reuses reserved id
-safe: table `User`: field 5 (`nickname`) added
-safe: table `User`: ids [7] reserved
+breaking: struct `User`: field 2 (`name`) type changed from `string` to `bytes`
+breaking: struct `User`: field 4 (`email`) reuses reserved id
+safe: struct `User`: field 5 (`nickname`) added
+safe: struct `User`: ids [7] reserved
 safe: service `Users`: method 1 renamed from `Get` to `Fetch`
 breaking: service `Users` method `Get`: annotation `@idempotent` removed
 breaking: service `Users`: method `Create` (2) removed

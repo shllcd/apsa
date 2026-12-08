@@ -28,8 +28,8 @@ expression: "render(source, &highlights)"
 14:4 number     `1`
 14:7 property   `limit`
 14:14 type       `u32`
-18:0 keyword    `table`
-18:6 type       `CreateNoteReq`
+18:0 keyword    `struct`
+18:7 type       `CreateNoteReq`
 19:2 number     `1`
 19:5 property   `title`
 19:12 type       `string`
@@ -47,8 +47,8 @@ expression: "render(source, &highlights)"
 23:2 keyword    `reserved`
 23:11 number     `5`
 23:14 number     `6`
-26:0 keyword    `table`
-26:6 type       `Note`
+26:0 keyword    `struct`
+26:7 type       `Note`
 27:2 number     `1`
 27:5 property   `id`
 27:9 type       `uuid`

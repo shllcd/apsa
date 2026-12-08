@@ -1,21 +1,25 @@
 use std::fmt;
 
 use crate::Error;
+use crate::diagnostic::Position;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Schema {
     pub namespace: String,
     pub imports: Vec<Import>,
     pub items: Vec<Item>,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Import {
     pub path: String,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Item {
+    Struct(Struct),
     Table(Table),
     Enum(Enum),
     Union(Union),
@@ -31,6 +35,7 @@ pub struct Field {
     pub default: Option<DefaultValue>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,9 +92,19 @@ pub enum RenameRule {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct Struct {
+    pub name: String,
+    pub fields: Vec<Field>,
+    pub reserved: Vec<u16>,
+    pub annotations: Vec<Annotation>,
+    pub doc: Option<String>,
+    pub position: Position,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Table {
     pub name: String,
-    pub primary_key: Option<String>,
+    pub primary_key: String,
     pub fields: Vec<Field>,
     pub reserved: Vec<u16>,
     pub references: Vec<Reference>,
@@ -97,6 +112,7 @@ pub struct Table {
     pub buckets: Vec<Bucket>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,6 +121,7 @@ pub struct Reference {
     pub table: String,
     pub key: String,
     pub is_cascade: bool,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,6 +129,7 @@ pub struct Index {
     pub name: String,
     pub keys: Vec<IndexKey>,
     pub is_unique: bool,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -125,6 +143,7 @@ pub struct Bucket {
     pub name: String,
     pub key: String,
     pub max_bytes: Option<u64>,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -134,6 +153,7 @@ pub struct Enum {
     pub variants: Vec<EnumVariant>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    pub position: Position,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,6 +169,7 @@ pub struct EnumVariant {
     pub value: u32,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -157,6 +178,7 @@ pub struct Union {
     pub variants: Vec<UnionVariant>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -166,6 +188,7 @@ pub struct UnionVariant {
     pub fields: Vec<Field>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -174,6 +197,7 @@ pub struct Service {
     pub methods: Vec<Method>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -185,6 +209,7 @@ pub struct Method {
     pub throws: Option<Ty>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -193,6 +218,7 @@ pub struct Queue {
     pub jobs: Vec<Job>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -202,6 +228,7 @@ pub struct Job {
     pub fields: Vec<Field>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    pub position: Position,
 }
 
 impl Schema {
@@ -211,6 +238,13 @@ impl Schema {
 
     pub fn item(&self, name: &str) -> Option<&Item> {
         self.items.iter().find(|item| item.name() == name)
+    }
+
+    pub fn structure(&self, name: &str) -> Option<&Struct> {
+        match self.item(name) {
+            Some(Item::Struct(structure)) => Some(structure),
+            _ => None,
+        }
     }
 
     pub fn table(&self, name: &str) -> Option<&Table> {
@@ -231,6 +265,7 @@ impl Schema {
 impl Item {
     pub fn name(&self) -> &str {
         match self {
+            Self::Struct(structure) => &structure.name,
             Self::Table(table) => &table.name,
             Self::Enum(enumeration) => &enumeration.name,
             Self::Union(union) => &union.name,
@@ -241,11 +276,23 @@ impl Item {
 
     pub fn kind(&self) -> &'static str {
         match self {
+            Self::Struct(_) => "struct",
             Self::Table(_) => "table",
             Self::Enum(_) => "enum",
             Self::Union(_) => "union",
             Self::Service(_) => "service",
             Self::Queue(_) => "queue",
+        }
+    }
+
+    pub fn position(&self) -> Position {
+        match self {
+            Self::Struct(structure) => structure.position,
+            Self::Table(table) => table.position,
+            Self::Enum(enumeration) => enumeration.position,
+            Self::Union(union) => union.position,
+            Self::Service(service) => service.position,
+            Self::Queue(queue) => queue.position,
         }
     }
 }

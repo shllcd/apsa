@@ -2,13 +2,13 @@
 source: crates/apsa_idl/tests/errors.rs
 expression: "render(include_str!(\"fixtures/invalid/table_members.apsa\"))"
 ---
-table `Post`: primary key `missing` is not a field
-table `Post`: duplicate index `by_tags`
-table `Post`: bucket `body` uses unknown key field `missing`
-table `Post`: bucket `body` has zero max size
-table `Post`: duplicate bucket `body`
-table `Post`: reference uses unknown field `author`
-table `Post`: reference target `Ghost` is not a table
-table `Post`: duplicate reference for field `author`
-table `Post`: reference uses unknown field `author`
-table `Post`: reference target `Post(missing)` has no field `missing`
+line 3, column 7: table `Post`: primary key `missing` is not a field
+line 7, column 13: table `Post`: reference uses unknown field `author`
+line 7, column 13: table `Post`: reference target `Ghost` is not a table
+line 8, column 13: table `Post`: duplicate reference for field `author`
+line 8, column 13: table `Post`: reference uses unknown field `author`
+line 8, column 13: table `Post`: reference target `Post(missing)` has no field `missing`
+line 10, column 9: table `Post`: duplicate index `by_tags`
+line 11, column 10: table `Post`: bucket `body` uses unknown key field `missing`
+line 11, column 10: table `Post`: bucket `body` has zero max size
+line 12, column 10: table `Post`: duplicate bucket `body`

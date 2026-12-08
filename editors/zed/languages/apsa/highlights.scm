@@ -8,6 +8,7 @@
 [
   "namespace"
   "import"
+  "struct"
   "table"
   "pk"
   "enum"
@@ -38,6 +39,7 @@
 (named_type (dotted_name (identifier) @type))
 (generic_type (dotted_name (identifier) @type))
 
+(struct_declaration name: (identifier) @type)
 (table name: (identifier) @type)
 (enum_declaration name: (identifier) @type)
 (union name: (identifier) @type)

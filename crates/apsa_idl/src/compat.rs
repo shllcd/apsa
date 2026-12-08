@@ -88,6 +88,7 @@ impl Checker<'_> {
 
     fn compare_item(&mut self, old: &Item, new: &Item) {
         match (old, new) {
+            (Item::Struct(old), Item::Struct(new)) => self.compare_struct(old, new),
             (Item::Table(old), Item::Table(new)) => self.compare_table(old, new),
             (Item::Enum(old), Item::Enum(new)) => self.compare_enum(old, new),
             (Item::Union(old), Item::Union(new)) => self.compare_union(old, new),
@@ -97,13 +98,16 @@ impl Checker<'_> {
         }
     }
 
+    fn compare_struct(&mut self, old: &crate::schema::Struct, new: &crate::schema::Struct) {
+        let subject = format!("struct `{}`", old.name);
+        self.compare_fields(&subject, &old.fields, &new.fields, &old.reserved);
+        self.compare_reserved(&subject, &old.reserved, &new.reserved);
+    }
+
     fn compare_table(&mut self, old: &Table, new: &Table) {
         let subject = format!("table `{}`", old.name);
         if old.primary_key != new.primary_key {
-            self.breaking(
-                subject.clone(),
-                format!("primary key changed from `{}` to `{}`", describe_key(&old.primary_key), describe_key(&new.primary_key)),
-            );
+            self.breaking(subject.clone(), format!("primary key changed from `{}` to `{}`", old.primary_key, new.primary_key));
         }
         self.compare_fields(&subject, &old.fields, &new.fields, &old.reserved);
         self.compare_reserved(&subject, &old.reserved, &new.reserved);
@@ -357,13 +361,6 @@ impl Checker<'_> {
 
     fn breaking(&mut self, subject: String, detail: String) {
         self.report.changes.push(Change { severity: Severity::Breaking, subject, detail });
-    }
-}
-
-fn describe_key(key: &Option<String>) -> String {
-    match key {
-        Some(key) => format!("`{key}`"),
-        None => "none".to_owned(),
     }
 }
 

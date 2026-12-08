@@ -7,6 +7,10 @@ Schema {
     imports: [
         Import {
             path: "common.apsa",
+            position: Position {
+                line: 3,
+                column: 8,
+            },
         },
     ],
     items: [
@@ -22,18 +26,30 @@ Schema {
                         doc: Some(
                             "Only the author can read the note.",
                         ),
+                        position: Position {
+                            line: 8,
+                            column: 3,
+                        },
                     },
                     EnumVariant {
                         name: "Public",
                         value: 1,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 9,
+                            column: 3,
+                        },
                     },
                 ],
                 annotations: [],
                 doc: Some(
                     "Visibility of a note.",
                 ),
+                position: Position {
+                    line: 6,
+                    column: 6,
+                },
             },
         ),
         Union(
@@ -51,10 +67,18 @@ Schema {
                                 default: None,
                                 annotations: [],
                                 doc: None,
+                                position: Position {
+                                    line: 13,
+                                    column: 20,
+                                },
                             },
                         ],
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 13,
+                            column: 3,
+                        },
                     },
                     UnionVariant {
                         id: 2,
@@ -67,20 +91,31 @@ Schema {
                                 default: None,
                                 annotations: [],
                                 doc: None,
+                                position: Position {
+                                    line: 15,
+                                    column: 8,
+                                },
                             },
                         ],
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 14,
+                            column: 3,
+                        },
                     },
                 ],
                 annotations: [],
                 doc: None,
+                position: Position {
+                    line: 12,
+                    column: 7,
+                },
             },
         ),
-        Table(
-            Table {
+        Struct(
+            Struct {
                 name: "CreateNoteReq",
-                primary_key: None,
                 fields: [
                     Field {
                         id: 1,
@@ -91,6 +126,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 20,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 2,
@@ -106,6 +145,10 @@ Schema {
                         ),
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 21,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 3,
@@ -118,6 +161,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 22,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 4,
@@ -126,23 +173,27 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 23,
+                            column: 6,
+                        },
                     },
                 ],
                 reserved: [
                     5,
                     6,
                 ],
-                references: [],
-                indexes: [],
-                buckets: [],
                 annotations: [],
                 doc: None,
+                position: Position {
+                    line: 19,
+                    column: 8,
+                },
             },
         ),
-        Table(
-            Table {
+        Struct(
+            Struct {
                 name: "Note",
-                primary_key: None,
                 fields: [
                     Field {
                         id: 1,
@@ -151,6 +202,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 28,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 2,
@@ -163,6 +218,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 29,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 3,
@@ -178,6 +237,10 @@ Schema {
                         ),
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 30,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 4,
@@ -186,6 +249,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 31,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 5,
@@ -196,16 +263,21 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 32,
+                            column: 6,
+                        },
                     },
                 ],
                 reserved: [
                     6,
                 ],
-                references: [],
-                indexes: [],
-                buckets: [],
                 annotations: [],
                 doc: None,
+                position: Position {
+                    line: 27,
+                    column: 8,
+                },
             },
         ),
         Service(
@@ -235,6 +307,10 @@ Schema {
                         doc: Some(
                             "Lists notes.",
                         ),
+                        position: Position {
+                            line: 39,
+                            column: 7,
+                        },
                     },
                     Method {
                         name: "Create",
@@ -255,11 +331,23 @@ Schema {
                         ),
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 40,
+                            column: 7,
+                        },
                     },
                 ],
                 annotations: [],
                 doc: None,
+                position: Position {
+                    line: 36,
+                    column: 9,
+                },
             },
         ),
     ],
+    position: Position {
+        line: 1,
+        column: 11,
+    },
 }

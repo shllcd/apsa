@@ -19,6 +19,7 @@ module.exports = grammar({
     dotted_name: $ => seq($.identifier, repeat(seq('.', $.identifier))),
 
     _item: $ => choice(
+      $.struct_declaration,
       $.table,
       $.enum_declaration,
       $.union,
@@ -113,11 +114,27 @@ module.exports = grammar({
       ';',
     ),
 
+    struct_declaration: $ => seq(
+      repeat($.annotation),
+      'struct',
+      field('name', $.identifier),
+      '{',
+      repeat($._struct_member),
+      '}',
+    ),
+
+    _struct_member: $ => choice(
+      $.field,
+      $.reserved,
+    ),
+
     table: $ => seq(
       repeat($.annotation),
       'table',
       field('name', $.identifier),
-      optional(seq('pk', '=', field('primary_key', $.identifier))),
+      'pk',
+      '=',
+      field('primary_key', $.identifier),
       '{',
       repeat($._table_member),
       '}',

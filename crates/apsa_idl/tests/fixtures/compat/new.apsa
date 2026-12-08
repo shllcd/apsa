@@ -11,7 +11,7 @@ union Failure {
   3: Expired { 1: at: time; }
 }
 
-table User {
+struct User {
   1: id: uuid;
   2: name: bytes;
   3: state: State = State.Draft;

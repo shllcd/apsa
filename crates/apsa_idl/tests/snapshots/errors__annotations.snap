@@ -2,10 +2,10 @@
 source: crates/apsa_idl/tests/errors.rs
 expression: "render(include_str!(\"fixtures/invalid/annotations.apsa\"))"
 ---
-enum `State`: duplicate variant `Draft`
-enum `State`: variant `Huge` value 300 does not fit the backing type
-table `T` field `note`: annotation `@idempotent` is not allowed on a field
-service `S` method `Do`: annotation `@retries` is not allowed on an rpc method
-service `S` method `Bad`: throws type `T` is not a union
-queue `Q` job `Go`: lease must be positive
-queue `Q` job `Go`: dedup field `missing` is not a field
+line 5, column 3: enum `State`: duplicate variant `Draft`
+line 6, column 3: enum `State`: variant `Huge` value 300 does not fit the backing type
+line 12, column 6: table `T` field `note`: annotation `@idempotent` is not allowed on a field
+line 17, column 7: service `S` method `Do`: annotation `@retries` is not allowed on an rpc method
+line 18, column 7: service `S` method `Bad`: throws type `T` is not a union
+line 23, column 7: queue `Q` job `Go`: lease must be positive
+line 23, column 7: queue `Q` job `Go`: dedup field `missing` is not a field

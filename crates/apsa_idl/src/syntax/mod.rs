@@ -6,6 +6,7 @@ pub(crate) use parser::parse;
 pub const KEYWORDS: &[&str] = &[
     "namespace",
     "import",
+    "struct",
     "table",
     "pk",
     "enum",

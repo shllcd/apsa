@@ -2,5 +2,5 @@
 source: crates/apsa_idl/tests/errors.rs
 expression: "render(include_str!(\"fixtures/invalid/duplicate_field_id.apsa\"))"
 ---
-table `User`: duplicate reserved id 3
-table `User`: duplicate field id 2
+line 3, column 7: table `User`: duplicate reserved id 3
+line 6, column 6: table `User`: duplicate field id 2

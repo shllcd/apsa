@@ -16,30 +16,44 @@ Schema {
                         value: 0,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 4,
+                            column: 3,
+                        },
                     },
                     EnumVariant {
                         name: "Published",
                         value: 1,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 5,
+                            column: 3,
+                        },
                     },
                     EnumVariant {
                         name: "Archived",
                         value: 2,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 6,
+                            column: 3,
+                        },
                     },
                 ],
                 annotations: [],
                 doc: None,
+                position: Position {
+                    line: 3,
+                    column: 6,
+                },
             },
         ),
         Table(
             Table {
                 name: "users",
-                primary_key: Some(
-                    "id",
-                ),
+                primary_key: "id",
                 fields: [
                     Field {
                         id: 1,
@@ -48,6 +62,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 10,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 2,
@@ -60,6 +78,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 11,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 3,
@@ -68,6 +90,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 12,
+                            column: 6,
+                        },
                     },
                 ],
                 reserved: [],
@@ -76,14 +102,16 @@ Schema {
                 buckets: [],
                 annotations: [],
                 doc: None,
+                position: Position {
+                    line: 9,
+                    column: 7,
+                },
             },
         ),
         Table(
             Table {
                 name: "posts",
-                primary_key: Some(
-                    "id",
-                ),
+                primary_key: "id",
                 fields: [
                     Field {
                         id: 1,
@@ -92,6 +120,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 16,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 2,
@@ -100,6 +132,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 17,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 3,
@@ -112,6 +148,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 18,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 4,
@@ -124,6 +164,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 19,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 5,
@@ -139,6 +183,10 @@ Schema {
                         ),
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 20,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 6,
@@ -147,6 +195,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 21,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 7,
@@ -155,6 +207,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 22,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 8,
@@ -165,6 +221,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 23,
+                            column: 6,
+                        },
                     },
                     Field {
                         id: 9,
@@ -182,6 +242,10 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
+                        position: Position {
+                            line: 24,
+                            column: 6,
+                        },
                     },
                 ],
                 reserved: [
@@ -193,6 +257,10 @@ Schema {
                         table: "users",
                         key: "id",
                         is_cascade: true,
+                        position: Position {
+                            line: 27,
+                            column: 13,
+                        },
                     },
                 ],
                 indexes: [
@@ -205,6 +273,10 @@ Schema {
                             },
                         ],
                         is_unique: true,
+                        position: Position {
+                            line: 28,
+                            column: 9,
+                        },
                     },
                     Index {
                         name: "by_author",
@@ -219,6 +291,10 @@ Schema {
                             },
                         ],
                         is_unique: false,
+                        position: Position {
+                            line: 29,
+                            column: 9,
+                        },
                     },
                     Index {
                         name: "by_feed",
@@ -233,6 +309,10 @@ Schema {
                             },
                         ],
                         is_unique: false,
+                        position: Position {
+                            line: 30,
+                            column: 9,
+                        },
                     },
                     Index {
                         name: "by_tag",
@@ -247,6 +327,10 @@ Schema {
                             },
                         ],
                         is_unique: false,
+                        position: Position {
+                            line: 31,
+                            column: 9,
+                        },
                     },
                 ],
                 buckets: [
@@ -256,6 +340,10 @@ Schema {
                         max_bytes: Some(
                             4194304,
                         ),
+                        position: Position {
+                            line: 32,
+                            column: 10,
+                        },
                     },
                     Bucket {
                         name: "preview",
@@ -263,10 +351,18 @@ Schema {
                         max_bytes: Some(
                             524288,
                         ),
+                        position: Position {
+                            line: 33,
+                            column: 10,
+                        },
                     },
                 ],
                 annotations: [],
                 doc: None,
+                position: Position {
+                    line: 15,
+                    column: 7,
+                },
             },
         ),
         Queue(
@@ -284,6 +380,10 @@ Schema {
                                 default: None,
                                 annotations: [],
                                 doc: None,
+                                position: Position {
+                                    line: 39,
+                                    column: 8,
+                                },
                             },
                             Field {
                                 id: 2,
@@ -294,6 +394,10 @@ Schema {
                                 default: None,
                                 annotations: [],
                                 doc: None,
+                                position: Position {
+                                    line: 40,
+                                    column: 8,
+                                },
                             },
                         ],
                         annotations: [
@@ -305,6 +409,10 @@ Schema {
                             },
                         ],
                         doc: None,
+                        position: Position {
+                            line: 38,
+                            column: 7,
+                        },
                     },
                     Job {
                         name: "MakeThumbnail",
@@ -317,6 +425,10 @@ Schema {
                                 default: None,
                                 annotations: [],
                                 doc: None,
+                                position: Position {
+                                    line: 45,
+                                    column: 8,
+                                },
                             },
                             Field {
                                 id: 2,
@@ -325,6 +437,10 @@ Schema {
                                 default: None,
                                 annotations: [],
                                 doc: None,
+                                position: Position {
+                                    line: 46,
+                                    column: 8,
+                                },
                             },
                         ],
                         annotations: [
@@ -336,11 +452,23 @@ Schema {
                             },
                         ],
                         doc: None,
+                        position: Position {
+                            line: 44,
+                            column: 7,
+                        },
                     },
                 ],
                 annotations: [],
                 doc: None,
+                position: Position {
+                    line: 36,
+                    column: 7,
+                },
             },
         ),
     ],
+    position: Position {
+        line: 1,
+        column: 11,
+    },
 }
