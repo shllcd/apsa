@@ -23,28 +23,28 @@ table `T` field `note`: annotation `@idempotent` is not allowed on a field.
   12 |   2: note: string;
   fix: remove `@idempotent`
 service `S` method `Do`: annotation `@retries` is not allowed on an rpc method.
-  at 16:3
-  15 | service S {
-> 16 |   @retries(5)
+  at 20:3
+  19 | service S {
+> 20 |   @retries(5)
      |   ^^^^^^^^^^^
-  17 |   rpc Do @1 (T) -> T;
+  21 |   rpc Do @1 (Req) -> Req;
   fix: remove `@retries`
-service `S` method `Bad`: `throws T` is not a union.
-  at 18:30
-  17 |   rpc Do @1 (T) -> T;
-> 18 |   rpc Bad @2 (T) -> T throws T;
-     |                              ^
-  19 | }
+service `S` method `Bad`: `throws Req` is not a union.
+  at 22:34
+  21 |   rpc Do @1 (Req) -> Req;
+> 22 |   rpc Bad @2 (Req) -> Req throws Req;
+     |                                  ^^^
+  23 | }
 queue `Q` job `Go`: `@lease` must be positive.
-  at 22:3
-  21 | queue Q {
-> 22 |   @lease(0s) @dedup(missing)
+  at 26:3
+  25 | queue Q {
+> 26 |   @lease(0s) @dedup(missing)
      |   ^^^^^^^^^^
-  23 |   job Go @1 { 1: id: uuid; };
+  27 |   job Go @1 { 1: id: uuid; };
 queue `Q` job `Go`: `@dedup(missing)` names no field of this job.
-  at 22:14
-  21 | queue Q {
-> 22 |   @lease(0s) @dedup(missing)
+  at 26:14
+  25 | queue Q {
+> 26 |   @lease(0s) @dedup(missing)
      |              ^^^^^^^^^^^^^^^
-  23 |   job Go @1 { 1: id: uuid; };
+  27 |   job Go @1 { 1: id: uuid; };
   fix: remove `@dedup`

@@ -194,6 +194,7 @@ Schema {
         Struct(
             Struct {
                 name: "CreateNoteReq",
+                type_params: [],
                 fields: [
                     Field {
                         id: 1,
@@ -361,6 +362,7 @@ Schema {
         Struct(
             Struct {
                 name: "Note",
+                type_params: [],
                 fields: [
                     Field {
                         id: 1,

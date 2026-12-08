@@ -56,6 +56,14 @@ impl Parser {
 
     fn parse_struct(&mut self, doc: Option<String>, annotations: Vec<Annotation>, keyword: Span) -> Result<Struct, Report> {
         let (name, name_span) = self.expect_any_ident()?;
+        let mut type_params = Vec::new();
+        if self.eat(&TokenKind::AngleOpen) {
+            type_params.push(self.expect_any_ident()?.0);
+            while self.eat(&TokenKind::Comma) {
+                type_params.push(self.expect_any_ident()?.0);
+            }
+            self.expect(TokenKind::AngleClose, "`>`")?;
+        }
         self.expect(TokenKind::BraceOpen, "`{`")?;
         let mut fields = Vec::new();
         let mut reserved = Vec::new();
@@ -75,7 +83,17 @@ impl Parser {
                 _ => return Err(self.found(Code::ExpectedStructMember)),
             }
         }
-        Ok(Struct { name, fields, reserved, annotations, doc, span: self.span_from(keyword), keyword_span: keyword, name_span })
+        Ok(Struct {
+            name,
+            type_params,
+            fields,
+            reserved,
+            annotations,
+            doc,
+            span: self.span_from(keyword),
+            keyword_span: keyword,
+            name_span,
+        })
     }
 
     fn parse_table(&mut self, doc: Option<String>, annotations: Vec<Annotation>, keyword: Span) -> Result<Table, Report> {

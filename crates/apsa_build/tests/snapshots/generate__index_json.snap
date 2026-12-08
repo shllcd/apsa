@@ -1,0 +1,29 @@
+---
+source: crates/apsa_build/tests/generate.rs
+expression: contents
+---
+{
+  "version": 1,
+  "modules": [
+    {
+      "name": "blog",
+      "file": "blog.rs",
+      "namespace": "blog"
+    },
+    {
+      "name": "common",
+      "file": "common.rs",
+      "namespace": "common"
+    },
+    {
+      "name": "notes",
+      "file": "notes.rs",
+      "namespace": "notes.v1"
+    },
+    {
+      "name": "numbers",
+      "file": "numbers.rs",
+      "namespace": "numbers"
+    }
+  ]
+}

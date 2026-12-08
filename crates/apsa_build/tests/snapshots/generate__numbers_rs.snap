@@ -1,0 +1,161 @@
+---
+source: crates/apsa_build/tests/generate.rs
+expression: contents
+---
+#[derive(Debug, Clone, PartialEq)]
+pub struct Numbers {
+    pub big: u64,
+    pub signed: i64,
+    pub ratio: f64,
+    pub data: apsa::Bytes,
+    pub id: apsa::Uuid,
+    pub at: apsa::Timestamp,
+    pub labels: ::std::collections::BTreeMap<::std::string::String, u32>,
+}
+
+impl apsa::codec::Encode for Numbers {
+    fn encode(&self, w: &mut apsa::codec::wire::Writer) {
+
+        w.frame(0u64, |w| {
+            apsa::codec::Encode::encode(&self.big, w);
+            apsa::codec::Encode::encode(&self.signed, w);
+            apsa::codec::Encode::encode(&self.ratio, w);
+            apsa::codec::Encode::encode(&self.data, w);
+            apsa::codec::Encode::encode(&self.id, w);
+            apsa::codec::Encode::encode(&self.at, w);
+            apsa::codec::Encode::encode(&self.labels, w);
+        });
+    }
+
+    fn size_hint_bytes(&self) -> ::core::option::Option<usize> {
+        let mut size = 0usize;
+        let mask = 0u64;
+        if mask != 0 {
+            size = size.checked_add((64 - (mask | 1).leading_zeros() as usize).div_ceil(7))?;
+        }
+        size = size.checked_add(apsa::codec::Encode::size_hint_bytes(&self.big)?)?;
+        size = size.checked_add(apsa::codec::Encode::size_hint_bytes(&self.signed)?)?;
+        size = size.checked_add(apsa::codec::Encode::size_hint_bytes(&self.ratio)?)?;
+        size = size.checked_add(apsa::codec::Encode::size_hint_bytes(&self.data)?)?;
+        size = size.checked_add(apsa::codec::Encode::size_hint_bytes(&self.id)?)?;
+        size = size.checked_add(apsa::codec::Encode::size_hint_bytes(&self.at)?)?;
+        size = size.checked_add(apsa::codec::Encode::size_hint_bytes(&self.labels)?)?;
+        let header = ((u64::try_from(size).ok()?) << 1) | u64::from(mask != 0);
+        size.checked_add((64 - (header | 1).leading_zeros() as usize).div_ceil(7))
+    }
+}
+
+impl<'de> apsa::codec::Decode<'de> for Numbers {
+    fn decode(r: &mut apsa::codec::wire::Reader<'de>) -> ::core::result::Result<Self, apsa::codec::Error> {
+
+        let (mut body, _) = r.frame()?;
+        let r = &mut body;
+        ::core::result::Result::Ok(Self {
+            big: apsa::codec::Decode::decode(r)?,
+            signed: apsa::codec::Decode::decode(r)?,
+            ratio: apsa::codec::Decode::decode(r)?,
+            data: apsa::codec::Decode::decode(r)?,
+            id: apsa::codec::Decode::decode(r)?,
+            at: apsa::codec::Decode::decode(r)?,
+            labels: apsa::codec::Decode::decode(r)?,
+        })
+    }
+}
+
+
+pub const NUMBERS_API_SERVICE: &str = "numbers.NumbersApi";
+
+pub trait NumbersApiService: ::core::marker::Send + ::core::marker::Sync + 'static {
+    fn echo(&self, cx: &apsa::Ctx, req: Numbers) -> impl ::core::future::Future<Output = ::core::result::Result<Numbers, apsa::RpcError>> + ::core::marker::Send;
+}
+
+#[derive(Clone)]
+pub struct NumbersApiServer<T> {
+    inner: ::std::sync::Arc<T>,
+}
+
+impl<T> NumbersApiServer<T> {
+    pub fn new(inner: T) -> Self {
+        Self { inner: ::std::sync::Arc::new(inner) }
+    }
+}
+
+impl<T: NumbersApiService> apsa::Service for NumbersApiServer<T> {
+    async fn call<'a>(
+        &'a self,
+        cx: &'a apsa::Ctx,
+        req: apsa::wire::Request,
+        ) -> ::core::result::Result<apsa::wire::Response, apsa::RpcError> {
+        if req.service != NUMBERS_API_SERVICE {
+            return ::core::result::Result::Err(apsa::RpcError::new(apsa::Code::NotFound, "unknown service"));
+        }
+        let method = match req.method_id {
+            ::core::option::Option::Some(id) => id,
+            ::core::option::Option::None => match req.method.as_str() {
+                "Echo" => 1u16,
+                _ => return ::core::result::Result::Err(apsa::RpcError::new(apsa::Code::Unimplemented, "unknown method")),
+            }
+        };
+        match method {
+            1u16 => {
+                let input = match apsa::codec::from_slice::<Numbers>(&req.body) {
+                    ::core::result::Result::Ok(input) => input,
+                    ::core::result::Result::Err(error) => {
+                        return ::core::result::Result::Err(apsa::RpcError::new(apsa::Code::Protocol, error.to_string()));
+                    }
+                };
+                let cx = cx.with_service(NUMBERS_API_SERVICE).with_method("Echo").with_idempotent(false);
+                match self.inner.echo(&cx, input).await {
+                    ::core::result::Result::Ok(output) => ::core::result::Result::Ok(apsa::wire::Response::ok(apsa::Bytes::from(apsa::codec::to_vec(&output)))),
+                    ::core::result::Result::Err(error) => ::core::result::Result::Err(error),
+                }
+            }
+            _ => ::core::result::Result::Err(apsa::RpcError::new(apsa::Code::Unimplemented, "unknown method")),
+        }
+    }
+}
+
+impl<T: NumbersApiService> apsa::Routable for NumbersApiServer<T> {
+    const NAME: &'static str = NUMBERS_API_SERVICE;
+}
+
+#[derive(Clone)]
+pub struct NumbersApiClient {
+    channel: apsa::Channel,
+}
+
+impl NumbersApiClient {
+    pub fn new(channel: apsa::Channel) -> Self {
+        Self { channel }
+    }
+
+    pub async fn echo(&self, cx: &apsa::Ctx, req: Numbers) -> ::core::result::Result<Numbers, apsa::RpcError> {
+        let cx = cx.with_idempotent(false).with_service(NUMBERS_API_SERVICE).with_method("Echo");
+        let mut headers = apsa::wire::Metadata::new();
+        for (name, value) in cx.metadata() {
+            headers.insert(name.clone(), value.clone());
+        }
+        let request = apsa::wire::Request {
+            service: NUMBERS_API_SERVICE.to_owned(),
+            method: "Echo".to_owned(),
+            method_id: ::core::option::Option::Some(1u16),
+            request_id: ::core::option::Option::Some(cx.request_id()),
+            timeout_ms: cx.remaining_ms(),
+            headers,
+            body: apsa::Bytes::from(apsa::codec::to_vec(&req)),
+        };
+        let response = self.channel.call(&cx, request).await?;
+        match response.body {
+            ::core::result::Result::Ok(body) => apsa::codec::from_slice::<Numbers>(&body)
+                .map_err(|error| apsa::RpcError::new(apsa::Code::Protocol, error.to_string())),
+            ::core::result::Result::Err(error) => {
+                let rpc = apsa::RpcError::new(error.code, error.message);
+                let rpc = match error.retry_after_ms {
+                    ::core::option::Option::Some(retry_after_ms) => rpc.with_retry_after_ms(retry_after_ms),
+                    ::core::option::Option::None => rpc,
+                };
+                ::core::result::Result::Err(rpc)
+            }
+        }
+    }
+}

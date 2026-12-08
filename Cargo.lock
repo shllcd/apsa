@@ -77,6 +77,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "apsa_build"
+version = "0.1.0"
+dependencies = [
+ "apsa_codec",
+ "apsa_idl",
+ "apsa_wire",
+ "bytes",
+ "futures-lite",
+ "insta",
+ "proc-macro2",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
 name = "apsa_cli"
 version = "0.1.0"
 dependencies = [

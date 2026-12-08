@@ -18,6 +18,12 @@ pub struct Span {
     pub end: usize,
 }
 
+impl Default for Span {
+    fn default() -> Self {
+        Self::EMPTY
+    }
+}
+
 impl Span {
     pub const EMPTY: Self = Self { start: 0, end: 0 };
 

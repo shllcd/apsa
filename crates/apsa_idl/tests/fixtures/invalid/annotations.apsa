@@ -12,10 +12,14 @@ table T pk=id {
   2: note: string;
 }
 
+struct Req {
+  1: id: uuid;
+}
+
 service S {
   @retries(5)
-  rpc Do @1 (T) -> T;
-  rpc Bad @2 (T) -> T throws T;
+  rpc Do @1 (Req) -> Req;
+  rpc Bad @2 (Req) -> Req throws Req;
 }
 
 queue Q {

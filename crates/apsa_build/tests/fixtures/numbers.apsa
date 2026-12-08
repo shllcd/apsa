@@ -1,0 +1,15 @@
+namespace numbers;
+
+struct Numbers {
+  1: big: u64;
+  2: signed: i64;
+  3: ratio: f64;
+  4: data: bytes;
+  5: id: uuid;
+  6: at: time;
+  7: labels: {string: u32};
+}
+
+service NumbersApi {
+  rpc Echo @1 (Numbers) -> Numbers;
+}

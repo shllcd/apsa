@@ -1,23 +1,27 @@
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 use crate::Error;
 use crate::diagnostic::Span;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Schema {
     pub namespace: String,
+    #[serde(skip)]
     pub namespace_span: Span,
     pub imports: Vec<Import>,
     pub items: Vec<Item>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Import {
     pub path: String,
+    #[serde(skip)]
     pub span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Item {
     Struct(Struct),
     Table(Table),
@@ -27,7 +31,7 @@ pub enum Item {
     Queue(Queue),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Field {
     pub id: u16,
     pub name: String,
@@ -35,14 +39,19 @@ pub struct Field {
     pub default: Option<DefaultValue>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub id_span: Span,
+    #[serde(skip)]
     pub name_span: Span,
+    #[serde(skip)]
     pub ty_span: Span,
+    #[serde(skip)]
     pub default_span: Option<Span>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Ty {
     Bool,
     U8,
@@ -58,15 +67,36 @@ pub enum Ty {
     Uuid,
     Time,
     Bytes,
-    Str { max: Option<u64>, span: Span },
+    Str {
+        max: Option<u64>,
+        #[serde(skip)]
+        span: Span,
+    },
     List(Box<Ty>),
-    Vec { item: Box<Ty>, max: Option<u64>, span: Span },
-    Map { key: Box<Ty>, value: Box<Ty> },
-    Named { name: String, args: Vec<Ty>, span: Span },
-    Optional { inner: Box<Ty>, span: Span },
+    Vec {
+        item: Box<Ty>,
+        max: Option<u64>,
+        #[serde(skip)]
+        span: Span,
+    },
+    Map {
+        key: Box<Ty>,
+        value: Box<Ty>,
+    },
+    Named {
+        name: String,
+        args: Vec<Ty>,
+        #[serde(skip)]
+        span: Span,
+    },
+    Optional {
+        inner: Box<Ty>,
+        #[serde(skip)]
+        span: Span,
+    },
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum DefaultValue {
     Bool(bool),
     Integer(i64),
@@ -76,13 +106,14 @@ pub enum DefaultValue {
     Default,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Annotation {
     pub kind: AnnotationKind,
+    #[serde(skip)]
     pub span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AnnotationKind {
     Idempotent,
     Deprecated { reason: Option<String> },
@@ -92,7 +123,7 @@ pub enum AnnotationKind {
     Lease { lease_ms: u64 },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RenameRule {
     CamelCase,
     PascalCase,
@@ -101,19 +132,23 @@ pub enum RenameRule {
     KebabCase,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Struct {
     pub name: String,
+    pub type_params: Vec<String>,
     pub fields: Vec<Field>,
     pub reserved: Vec<ReservedId>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub keyword_span: Span,
+    #[serde(skip)]
     pub name_span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Table {
     pub name: String,
     pub primary_key: String,
@@ -124,122 +159,153 @@ pub struct Table {
     pub buckets: Vec<Bucket>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub keyword_span: Span,
+    #[serde(skip)]
     pub name_span: Span,
+    #[serde(skip)]
     pub primary_key_span: Span,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReservedId {
     pub value: u16,
+    #[serde(skip)]
     pub span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reference {
     pub field: String,
     pub table: String,
     pub key: String,
     pub is_cascade: bool,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub field_span: Span,
+    #[serde(skip)]
     pub table_span: Span,
+    #[serde(skip)]
     pub key_span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Index {
     pub name: String,
     pub keys: Vec<IndexKey>,
     pub is_unique: bool,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub name_span: Span,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct IndexKey {
     pub field: String,
     pub is_multi: bool,
+    #[serde(skip)]
     pub span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bucket {
     pub name: String,
     pub key: String,
     pub max_bytes: Option<u64>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub name_span: Span,
+    #[serde(skip)]
     pub key_span: Span,
+    #[serde(skip)]
     pub max_span: Option<Span>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Enum {
     pub name: String,
     pub backing: Backing,
     pub variants: Vec<EnumVariant>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub keyword_span: Span,
+    #[serde(skip)]
     pub name_span: Span,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Backing {
     U8,
     U16,
     U32,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EnumVariant {
     pub name: String,
     pub value: u32,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub name_span: Span,
+    #[serde(skip)]
     pub value_span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Union {
     pub name: String,
     pub variants: Vec<UnionVariant>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub keyword_span: Span,
+    #[serde(skip)]
     pub name_span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UnionVariant {
     pub id: u16,
     pub name: String,
     pub fields: Vec<Field>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub id_span: Span,
+    #[serde(skip)]
     pub name_span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Service {
     pub name: String,
     pub methods: Vec<Method>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub keyword_span: Span,
+    #[serde(skip)]
     pub name_span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Method {
     pub name: String,
     pub ordinal: u16,
@@ -248,31 +314,40 @@ pub struct Method {
     pub throws: Option<Ty>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub name_span: Span,
+    #[serde(skip)]
     pub ordinal_span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Queue {
     pub name: String,
     pub jobs: Vec<Job>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub keyword_span: Span,
+    #[serde(skip)]
     pub name_span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Job {
     pub name: String,
     pub ordinal: u16,
     pub fields: Vec<Field>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
+    #[serde(skip)]
     pub span: Span,
+    #[serde(skip)]
     pub name_span: Span,
+    #[serde(skip)]
     pub ordinal_span: Span,
 }
 

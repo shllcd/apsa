@@ -1,0 +1,30 @@
+[package]
+name = "apsa_build"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Schema compiler for the Apsa framework"
+
+[features]
+default = []
+ts = []
+
+[dependencies]
+apsa_idl.workspace = true
+proc-macro2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+apsa_codec = { workspace = true, features = ["bytes", "uuid"] }
+apsa_wire.workspace = true
+bytes.workspace = true
+futures-lite.workspace = true
+insta.workspace = true
+uuid = { workspace = true, features = ["std", "v7"] }
+
+[lints]
+workspace = true

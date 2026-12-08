@@ -1,0 +1,11 @@
+namespace common;
+
+struct Page<T> {
+  1: items: [T];
+  2: next: string?;
+}
+
+struct PageReq {
+  1: limit: u32 = 50;
+  2: cursor: string?;
+}

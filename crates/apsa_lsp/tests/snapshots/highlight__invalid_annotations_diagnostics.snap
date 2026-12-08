@@ -5,7 +5,7 @@ expression: rendered
 DUPLICATE_ENUM_VARIANT 4:2-4:7 enum `State`: variant `Draft` is declared more than once.
 ENUM_VALUE_BACKING 5:9-5:12 enum `State`: variant `Huge` value 300 does not fit backing type `u8`.
 ANNOTATION_NOT_ALLOWED 10:2-10:13 table `T` field `note`: annotation `@idempotent` is not allowed on a field.
-ANNOTATION_NOT_ALLOWED 15:2-15:13 service `S` method `Do`: annotation `@retries` is not allowed on an rpc method.
-THROWS_NOT_UNION 17:29-17:30 service `S` method `Bad`: `throws T` is not a union.
-LEASE_ZERO 21:2-21:12 queue `Q` job `Go`: `@lease` must be positive.
-DEDUP_UNKNOWN_FIELD 21:13-21:28 queue `Q` job `Go`: `@dedup(missing)` names no field of this job.
+ANNOTATION_NOT_ALLOWED 19:2-19:13 service `S` method `Do`: annotation `@retries` is not allowed on an rpc method.
+THROWS_NOT_UNION 21:33-21:36 service `S` method `Bad`: `throws Req` is not a union.
+LEASE_ZERO 25:2-25:12 queue `Q` job `Go`: `@lease` must be positive.
+DEDUP_UNKNOWN_FIELD 25:13-25:28 queue `Q` job `Go`: `@dedup(missing)` names no field of this job.

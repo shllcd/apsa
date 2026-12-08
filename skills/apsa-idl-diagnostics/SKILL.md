@@ -2400,3 +2400,181 @@ struct S {
   1: id: uuid;
 }
 ```
+
+## TABLE_IN_SERVICE
+
+**Database type in an RPC signature** · severity `error`
+
+> {subject}: {kind} `{name}` is database-only and cannot be reached from a service.
+
+`data` keys: `kind`, `name`, `subject`
+
+Automatic fix: no
+
+`table` and `queue` are emitted only inside the database module. Service inputs, outputs, thrown errors and every struct or union they reach must stay in the shared or RPC layer.
+
+**Repair:** Use a `struct` or `enum` in the service signature, or move the database access behind the implementation.
+
+Before:
+
+```apsa
+namespace app;
+struct Req { 1: id: uuid; }
+service S { rpc Get @1 (Req) -> Row; }
+table Row pk=id { 1: id: uuid; }
+```
+
+After:
+
+```apsa
+namespace app;
+struct Req { 1: id: uuid; }
+struct Row { 1: id: uuid; }
+service S { rpc Get @1 (Req) -> Row; }
+```
+
+## UNION_IN_TABLE
+
+**RPC union stored in a table** · severity `error`
+
+> {subject}: union `{name}` is RPC-only and cannot be stored in a table or queue.
+
+`data` keys: `name`, `subject`
+
+Automatic fix: no
+
+Unions carry hidden fallback payloads for forward compatibility, which have no stable database representation. Use a `struct` or `enum` for persisted fields.
+
+**Repair:** Replace the union with a `struct` or `enum`, or keep the union out of database declarations.
+
+Before:
+
+```apsa
+namespace app;
+union U { 1: A { 1: id: uuid; } }
+table T pk=id { 1: id: uuid; 2: value: U; }
+```
+
+After:
+
+```apsa
+namespace app;
+struct U { 1: id: uuid; }
+table T pk=id { 1: id: uuid; 2: value: U; }
+```
+
+## GENERIC_IN_TABLE
+
+**Generic struct stored in a table** · severity `error`
+
+> {subject}: generic struct `{name}` cannot be stored in a table or queue.
+
+`data` keys: `name`, `subject`
+
+Automatic fix: no
+
+A table row has one concrete layout. A generic struct would need monomorphized field ids and cannot be migrated as a single shape.
+
+**Repair:** Declare a concrete struct with the fields the table stores.
+
+Before:
+
+```apsa
+namespace app;
+struct Box<T> { 1: value: T; }
+table T pk=id { 1: id: uuid; 2: value: Box<u32>; }
+```
+
+After:
+
+```apsa
+namespace app;
+struct Box { 1: value: u32; }
+table T pk=id { 1: id: uuid; 2: value: Box; }
+```
+
+## MAP_KEY_NOT_ORD
+
+**Map key is not ordered** · severity `error`
+
+> {subject}: map key `{ty}` is not an ordered primitive or enum.
+
+`data` keys: `subject`, `ty`
+
+Automatic fix: no
+
+Maps are emitted as `BTreeMap`, so the key must implement `Ord`. Floating point and byte strings do not.
+
+**Repair:** Use a string, an integer, `uuid`, `time` or an `enum` as the key.
+
+Before:
+
+```apsa
+namespace app;
+struct S { 1: values: {f64: u32}; }
+```
+
+After:
+
+```apsa
+namespace app;
+struct S { 1: values: {string: u32}; }
+```
+
+## DUPLICATE_TYPE_PARAM
+
+**Repeated type parameter** · severity `error`
+
+> {subject}: type parameter `{name}` is declared twice.
+
+`data` keys: `name`, `subject`
+
+Automatic fix: no
+
+Each type parameter of a generic struct needs a distinct name.
+
+**Repair:** Rename one of the parameters.
+
+Before:
+
+```apsa
+namespace app;
+struct Box<T, T> { 1: value: T; }
+```
+
+After:
+
+```apsa
+namespace app;
+struct Box<T, U> { 1: value: T; 2: extra: U; }
+```
+
+## GENERIC_ARITY
+
+**Wrong number of type arguments** · severity `error`
+
+> {subject}: `{name}` expects {expected} type arguments but {found} were given.
+
+`data` keys: `expected`, `found`, `name`, `subject`
+
+Automatic fix: no
+
+A generic struct must be referenced with exactly as many type arguments as it declares parameters.
+
+**Repair:** Add or remove type arguments to match the declaration.
+
+Before:
+
+```apsa
+namespace app;
+struct Page<T> { 1: items: [T]; }
+struct S { 1: page: Page; }
+```
+
+After:
+
+```apsa
+namespace app;
+struct Page<T> { 1: items: [T]; }
+struct S { 1: page: Page<u32>; }
+```

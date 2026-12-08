@@ -795,4 +795,64 @@ catalog! {
         fix: Some("remove `@{name}`"),
         example: Pair { bad: "namespace app;\nstruct S {\n  @idempotent\n  1: id: uuid;\n}\n", good: "namespace app;\nstruct S {\n  1: id: uuid;\n}\n" },
     }
+    TableInService {
+        name: "TABLE_IN_SERVICE",
+        severity: Error,
+        title: "Database type in an RPC signature",
+        message: "{subject}: {kind} `{name}` is database-only and cannot be reached from a service.",
+        explanation: "`table` and `queue` are emitted only inside the database module. Service inputs, outputs, thrown errors and every struct or union they reach must stay in the shared or RPC layer.",
+        repair: "Use a `struct` or `enum` in the service signature, or move the database access behind the implementation.",
+        fix: None,
+        example: Pair { bad: "namespace app;\nstruct Req { 1: id: uuid; }\nservice S { rpc Get @1 (Req) -> Row; }\ntable Row pk=id { 1: id: uuid; }\n", good: "namespace app;\nstruct Req { 1: id: uuid; }\nstruct Row { 1: id: uuid; }\nservice S { rpc Get @1 (Req) -> Row; }\n" },
+    }
+    UnionInTable {
+        name: "UNION_IN_TABLE",
+        severity: Error,
+        title: "RPC union stored in a table",
+        message: "{subject}: union `{name}` is RPC-only and cannot be stored in a table or queue.",
+        explanation: "Unions carry hidden fallback payloads for forward compatibility, which have no stable database representation. Use a `struct` or `enum` for persisted fields.",
+        repair: "Replace the union with a `struct` or `enum`, or keep the union out of database declarations.",
+        fix: None,
+        example: Pair { bad: "namespace app;\nunion U { 1: A { 1: id: uuid; } }\ntable T pk=id { 1: id: uuid; 2: value: U; }\n", good: "namespace app;\nstruct U { 1: id: uuid; }\ntable T pk=id { 1: id: uuid; 2: value: U; }\n" },
+    }
+    GenericInTable {
+        name: "GENERIC_IN_TABLE",
+        severity: Error,
+        title: "Generic struct stored in a table",
+        message: "{subject}: generic struct `{name}` cannot be stored in a table or queue.",
+        explanation: "A table row has one concrete layout. A generic struct would need monomorphized field ids and cannot be migrated as a single shape.",
+        repair: "Declare a concrete struct with the fields the table stores.",
+        fix: None,
+        example: Pair { bad: "namespace app;\nstruct Box<T> { 1: value: T; }\ntable T pk=id { 1: id: uuid; 2: value: Box<u32>; }\n", good: "namespace app;\nstruct Box { 1: value: u32; }\ntable T pk=id { 1: id: uuid; 2: value: Box; }\n" },
+    }
+    MapKeyNotOrd {
+        name: "MAP_KEY_NOT_ORD",
+        severity: Error,
+        title: "Map key is not ordered",
+        message: "{subject}: map key `{ty}` is not an ordered primitive or enum.",
+        explanation: "Maps are emitted as `BTreeMap`, so the key must implement `Ord`. Floating point and byte strings do not.",
+        repair: "Use a string, an integer, `uuid`, `time` or an `enum` as the key.",
+        fix: None,
+        example: Pair { bad: "namespace app;\nstruct S { 1: values: {f64: u32}; }\n", good: "namespace app;\nstruct S { 1: values: {string: u32}; }\n" },
+    }
+    DuplicateTypeParam {
+        name: "DUPLICATE_TYPE_PARAM",
+        severity: Error,
+        title: "Repeated type parameter",
+        message: "{subject}: type parameter `{name}` is declared twice.",
+        explanation: "Each type parameter of a generic struct needs a distinct name.",
+        repair: "Rename one of the parameters.",
+        fix: None,
+        example: Pair { bad: "namespace app;\nstruct Box<T, T> { 1: value: T; }\n", good: "namespace app;\nstruct Box<T, U> { 1: value: T; 2: extra: U; }\n" },
+    }
+    GenericArity {
+        name: "GENERIC_ARITY",
+        severity: Error,
+        title: "Wrong number of type arguments",
+        message: "{subject}: `{name}` expects {expected} type arguments but {found} were given.",
+        explanation: "A generic struct must be referenced with exactly as many type arguments as it declares parameters.",
+        repair: "Add or remove type arguments to match the declaration.",
+        fix: None,
+        example: Pair { bad: "namespace app;\nstruct Page<T> { 1: items: [T]; }\nstruct S { 1: page: Page; }\n", good: "namespace app;\nstruct Page<T> { 1: items: [T]; }\nstruct S { 1: page: Page<u32>; }\n" },
+    }
 }

@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use crate::diagnostic::catalog::Code;
 use crate::diagnostic::{Edit, Report, Span};
-use crate::schema::{Annotation, AnnotationKind, DefaultValue, Field, Item, Job, Method, ReservedId, Schema, Table, Ty, Union};
+use crate::schema::{Annotation, AnnotationKind, DefaultValue, Field, Item, Job, Method, ReservedId, Schema, Struct, Table, Ty, Union};
 
 pub(crate) fn validate(schema: &Schema) -> Vec<Report> {
     let mut validator = Validator { schema, reports: Vec::new() };
@@ -14,6 +14,12 @@ pub(crate) fn validate(schema: &Schema) -> Vec<Report> {
 struct Validator<'a> {
     schema: &'a Schema,
     reports: Vec<Report>,
+}
+
+#[derive(Clone, Copy)]
+enum GraphLayer {
+    Rpc,
+    Database,
 }
 
 #[derive(Clone, Copy)]
@@ -111,18 +117,33 @@ impl Validator<'_> {
         }
     }
 
-    fn check_struct(&mut self, structure: &crate::schema::Struct) {
+    fn check_struct(&mut self, structure: &Struct) {
         let subject = format!("struct `{}`", structure.name);
         self.check_annotations(&subject, Slot::Item, &structure.annotations);
+        self.check_type_params(&subject, structure);
         self.check_reserved(&subject, &structure.reserved);
-        self.check_fields(&subject, &structure.fields, &structure.reserved);
+        self.check_fields(&subject, &structure.fields, &structure.reserved, &structure.type_params);
+    }
+
+    fn check_type_params(&mut self, subject: &str, structure: &Struct) {
+        let mut seen = BTreeSet::new();
+        for param in &structure.type_params {
+            if !seen.insert(param.as_str()) {
+                self.reports.push(
+                    Report::new(Code::DuplicateTypeParam, structure.name_span)
+                        .arg("subject", subject.to_owned())
+                        .arg("name", param.clone()),
+                );
+            }
+        }
     }
 
     fn check_table(&mut self, table: &Table) {
         let subject = format!("table `{}`", table.name);
         self.check_annotations(&subject, Slot::Item, &table.annotations);
         self.check_reserved(&subject, &table.reserved);
-        self.check_fields(&subject, &table.fields, &table.reserved);
+        self.check_fields(&subject, &table.fields, &table.reserved, &[]);
+        self.check_database_graph(&subject, &table.fields);
 
         if table.fields.iter().all(|field| field.name != table.primary_key) {
             self.reports.push(
@@ -241,7 +262,7 @@ impl Validator<'_> {
         }
     }
 
-    fn check_fields(&mut self, subject: &str, fields: &[Field], reserved: &[ReservedId]) {
+    fn check_fields(&mut self, subject: &str, fields: &[Field], reserved: &[ReservedId], params: &[String]) {
         let mut ids = std::collections::BTreeMap::new();
         let mut names = std::collections::BTreeMap::new();
         for field in fields {
@@ -275,7 +296,7 @@ impl Validator<'_> {
             }
             let field_subject = format!("{subject} field `{}`", field.name);
             self.check_annotations(&field_subject, Slot::Field, &field.annotations);
-            self.check_type(&field_subject, &field.ty, field.ty_span);
+            self.check_type(&field_subject, &field.ty, field.ty_span, params);
             self.check_default(&field_subject, field);
         }
     }
@@ -363,7 +384,7 @@ impl Validator<'_> {
             }
             let variant_subject = format!("{subject} variant `{}`", variant.name);
             self.check_annotations(&variant_subject, Slot::Variant, &variant.annotations);
-            self.check_fields(&variant_subject, &variant.fields, &[]);
+            self.check_fields(&variant_subject, &variant.fields, &[], &[]);
         }
     }
 
@@ -406,10 +427,14 @@ impl Validator<'_> {
         }
         let method_subject = format!("{subject} method `{}`", method.name);
         self.check_annotations(&method_subject, Slot::Method, &method.annotations);
-        self.check_type(&method_subject, &method.input, method.span);
-        self.check_type(&method_subject, &method.output, method.span);
+        self.check_type(&method_subject, &method.input, method.span, &[]);
+        self.check_type(&method_subject, &method.output, method.span, &[]);
+        let mut seen = BTreeSet::new();
+        self.check_rpc_graph(&method_subject, &method.input, method.span, &mut seen);
+        self.check_rpc_graph(&method_subject, &method.output, method.span, &mut seen);
         if let Some(throws) = &method.throws {
-            self.check_type(&method_subject, throws, method.span);
+            self.check_type(&method_subject, throws, method.span, &[]);
+            self.check_rpc_graph(&method_subject, throws, method.span, &mut seen);
             if let Ty::Named { name, args, .. } = throws
                 && args.is_empty()
                 && !name.contains('.')
@@ -463,7 +488,7 @@ impl Validator<'_> {
         }
         let job_subject = format!("{subject} job `{}`", job.name);
         self.check_annotations(&job_subject, Slot::Job, &job.annotations);
-        self.check_fields(&job_subject, &job.fields, &[]);
+        self.check_fields(&job_subject, &job.fields, &[], &[]);
         for annotation in &job.annotations {
             match &annotation.kind {
                 AnnotationKind::Dedup { field } => {
@@ -516,11 +541,11 @@ impl Validator<'_> {
         }
     }
 
-    fn check_type(&mut self, subject: &str, ty: &Ty, fallback: Span) {
+    fn check_type(&mut self, subject: &str, ty: &Ty, fallback: Span, params: &[String]) {
         let span = ty.span().unwrap_or(fallback);
         match ty {
             Ty::Named { name, args, .. } => {
-                if !name.contains('.') {
+                if !name.contains('.') && !params.iter().any(|param| param == name) {
                     match self.schema.item(name) {
                         None => self
                             .reports
@@ -534,11 +559,25 @@ impl Validator<'_> {
                                     .arg("kind", kind.to_owned()),
                             );
                         }
-                        Some(Item::Struct(_) | Item::Table(_) | Item::Enum(_) | Item::Union(_)) => {}
+                        Some(item) => {
+                            let expected = match item {
+                                Item::Struct(structure) => structure.type_params.len(),
+                                _ => 0,
+                            };
+                            if expected != args.len() {
+                                self.reports.push(
+                                    Report::new(Code::GenericArity, span)
+                                        .arg("subject", subject.to_owned())
+                                        .arg("name", name.clone())
+                                        .arg("expected", expected.to_string())
+                                        .arg("found", args.len().to_string()),
+                                );
+                            }
+                        }
                     }
                 }
                 for arg in args {
-                    self.check_type(subject, arg, span);
+                    self.check_type(subject, arg, span, params);
                 }
             }
             Ty::Optional { inner, span } => {
@@ -550,21 +589,106 @@ impl Validator<'_> {
                             .fix(vec![Edit { start: (span.end.saturating_sub(1)) as u32, end: span.end as u32, text: String::new() }]),
                     );
                 }
-                self.check_type(subject, inner, *span);
+                self.check_type(subject, inner, *span, params);
             }
-            Ty::List(inner) => self.check_type(subject, inner, span),
+            Ty::List(inner) => self.check_type(subject, inner, span, params),
             Ty::Vec { item, max, span } => {
                 if *max == Some(0) {
                     self.reports.push(Report::new(Code::VecMaxZero, *span).arg("subject", subject.to_owned()));
                 }
-                self.check_type(subject, item, *span);
+                self.check_type(subject, item, *span, params);
             }
             Ty::Map { key, value } => {
-                self.check_type(subject, key, span);
-                self.check_type(subject, value, span);
+                if !self.is_ordered_key(key, params) {
+                    self.reports.push(Report::new(Code::MapKeyNotOrd, span).arg("subject", subject.to_owned()).arg("ty", key.to_string()));
+                }
+                self.check_type(subject, key, span, params);
+                self.check_type(subject, value, span, params);
             }
             Ty::Str { max: Some(0), span } => {
                 self.reports.push(Report::new(Code::StrMaxZero, *span).arg("subject", subject.to_owned()));
+            }
+            _ => {}
+        }
+    }
+
+    fn is_ordered_key(&self, key: &Ty, params: &[String]) -> bool {
+        match key {
+            Ty::Bool | Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 | Ty::I8 | Ty::I16 | Ty::I32 | Ty::I64 | Ty::Uuid | Ty::Time => true,
+            Ty::Str { .. } => true,
+            Ty::Named { name, args, .. } => {
+                if !args.is_empty() || params.iter().any(|param| param == name) {
+                    return false;
+                }
+                if name.contains('.') {
+                    return true;
+                }
+                matches!(self.schema.item(name), Some(Item::Enum(_)))
+            }
+            _ => false,
+        }
+    }
+
+    fn check_rpc_graph(&mut self, subject: &str, ty: &Ty, span: Span, seen: &mut BTreeSet<String>) {
+        self.walk_graph(ty, seen, &GraphLayer::Rpc, subject, span);
+    }
+
+    fn check_database_graph(&mut self, subject: &str, fields: &[Field]) {
+        let mut seen = BTreeSet::new();
+        for field in fields {
+            self.walk_graph(&field.ty, &mut seen, &GraphLayer::Database, subject, field.ty_span);
+        }
+    }
+
+    fn walk_graph(&mut self, ty: &Ty, seen: &mut BTreeSet<String>, layer: &GraphLayer, subject: &str, span: Span) {
+        match ty {
+            Ty::Named { name, args, .. } => {
+                for arg in args {
+                    self.walk_graph(arg, seen, layer, subject, span);
+                }
+                if name.contains('.') || !seen.insert(name.clone()) {
+                    return;
+                }
+                match self.schema.item(name) {
+                    Some(Item::Table(_)) if matches!(layer, GraphLayer::Rpc) => self.reports.push(
+                        Report::new(Code::TableInService, span)
+                            .arg("subject", subject.to_owned())
+                            .arg("kind", "table")
+                            .arg("name", name.clone()),
+                    ),
+                    Some(Item::Queue(_)) if matches!(layer, GraphLayer::Rpc) => self.reports.push(
+                        Report::new(Code::TableInService, span)
+                            .arg("subject", subject.to_owned())
+                            .arg("kind", "queue")
+                            .arg("name", name.clone()),
+                    ),
+                    Some(Item::Union(union)) if matches!(layer, GraphLayer::Database) => self
+                        .reports
+                        .push(Report::new(Code::UnionInTable, span).arg("subject", subject.to_owned()).arg("name", name.clone())),
+                    Some(Item::Struct(structure)) => {
+                        if matches!(layer, GraphLayer::Database) && !structure.type_params.is_empty() {
+                            self.reports
+                                .push(Report::new(Code::GenericInTable, span).arg("subject", subject.to_owned()).arg("name", name.clone()));
+                        }
+                        for field in &structure.fields {
+                            self.walk_graph(&field.ty, seen, layer, subject, field.ty_span);
+                        }
+                    }
+                    Some(Item::Union(union)) => {
+                        for variant in &union.variants {
+                            for field in &variant.fields {
+                                self.walk_graph(&field.ty, seen, layer, subject, field.ty_span);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Ty::Optional { inner, .. } | Ty::List(inner) => self.walk_graph(inner, seen, layer, subject, span),
+            Ty::Vec { item, .. } => self.walk_graph(item, seen, layer, subject, span),
+            Ty::Map { key, value } => {
+                self.walk_graph(key, seen, layer, subject, span);
+                self.walk_graph(value, seen, layer, subject, span);
             }
             _ => {}
         }
