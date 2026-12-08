@@ -1,0 +1,26 @@
+[package]
+name = "apsa_http"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "HTTP/1.1 projection of the Apsa wire protocol"
+
+[dependencies]
+apsa_codec.workspace = true
+apsa_core.workspace = true
+apsa_wire.workspace = true
+async-io.workspace = true
+bytes.workspace = true
+futures-io.workspace = true
+futures-lite.workspace = true
+httparse.workspace = true
+thiserror.workspace = true
+uuid = { workspace = true, features = ["std", "v7"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+event-listener.workspace = true

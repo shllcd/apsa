@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 apsa_codec = { path = "crates/apsa_codec", version = "0.1.0" }
 apsa_codec_derive = { path = "crates/apsa_codec_derive", version = "0.1.0" }
+apsa_core = { path = "crates/apsa_core", version = "0.1.0" }
 apsa_idl = { path = "crates/apsa_idl", version = "0.1.0" }
 apsa_lsp = { path = "crates/apsa_lsp", version = "0.1.0" }
 apsa_wire = { path = "crates/apsa_wire", version = "0.1.0" }
@@ -21,7 +22,9 @@ bytes = { version = "1.12.2", default-features = false }
 clap = { version = "4.6.10", features = ["derive"] }
 divan = { package = "codspeed-divan-compat", version = "6.1.0" }
 event-listener = "5.4.2"
+futures-io = "0.3.34"
 futures-lite = "2.7.0"
+httparse = "1.10.1"
 insta = "1.49.0"
 lsp-server = "0.10.0"
 lsp-types = "0.97.0"
