@@ -2,8 +2,34 @@
 source: crates/apsa_idl/tests/errors.rs
 expression: "render(include_str!(\"fixtures/invalid/unknown_type.apsa\"))"
 ---
-line 5, column 6: table `Note` field `author`: unknown type `Author`
-line 6, column 6: table `Note` field `state`: unknown type `Missing`
-line 6, column 6: table `Note` field `state`: default value is not compatible with type `Missing`
-line 7, column 6: table `Note` field `tags`: vector max must be positive
-line 7, column 6: table `Note` field `tags`: unknown type `Ghost`
+table `Note` field `author`: unknown type `Author`.
+  at 5:14
+  4 |   1: id: uuid;
+> 5 |   2: author: Author;
+    |              ^^^^^^
+  6 |   3: state: Missing = Missing.Draft;
+table `Note` field `state`: unknown type `Missing`.
+  at 6:13
+  5 |   2: author: Author;
+> 6 |   3: state: Missing = Missing.Draft;
+    |             ^^^^^^^
+  7 |   4: tags: vec<Ghost, max=0>;
+table `Note` field `state`: the default value does not fit type `Missing`.
+  at 6:23
+  5 |   2: author: Author;
+> 6 |   3: state: Missing = Missing.Draft;
+    |                       ^^^^^^^^^^^^^
+  7 |   4: tags: vec<Ghost, max=0>;
+  fix: remove the default
+table `Note` field `tags`: `vec` needs `max` greater than 0.
+  at 7:12
+  6 |   3: state: Missing = Missing.Draft;
+> 7 |   4: tags: vec<Ghost, max=0>;
+    |            ^^^^^^^^^^^^^^^^^
+  8 | }
+table `Note` field `tags`: unknown type `Ghost`.
+  at 7:16
+  6 |   3: state: Missing = Missing.Draft;
+> 7 |   4: tags: vec<Ghost, max=0>;
+    |                ^^^^^
+  8 | }

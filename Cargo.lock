@@ -56,8 +56,10 @@ dependencies = [
 name = "apsa_cli"
 version = "0.1.0"
 dependencies = [
+ "apsa_idl",
  "apsa_lsp",
  "clap",
+ "serde_json",
 ]
 
 [[package]]
@@ -65,6 +67,7 @@ name = "apsa_idl"
 version = "0.1.0"
 dependencies = [
  "insta",
+ "serde",
  "thiserror",
 ]
 
@@ -487,6 +490,9 @@ dependencies = [
 [[package]]
 name = "xtask"
 version = "0.1.0"
+dependencies = [
+ "apsa_idl",
+]
 
 [[package]]
 name = "zmij"

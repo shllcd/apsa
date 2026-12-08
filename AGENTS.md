@@ -6,6 +6,14 @@
 - Rust 1.100+, edition 2024, resolver 3.
 - Dependency versions live only in `[workspace.dependencies]`.
 
+## Diagnostics
+
+- Every Apsa diagnostic carries a `[CODE]`. `apsa check [--jsonl] <paths>` prints them; the
+  language server publishes the same codes, ranges and quick fixes.
+- `skills/apsa-idl-diagnostics/SKILL.md` documents every code with a repair. It is generated
+  from `crates/apsa_idl/src/diagnostic/catalog.rs`: edit the catalog, then `cargo xtask skill`.
+  `cargo xtask ci` fails when the skill is stale.
+
 ## Comments
 
 Write no comments. Doc comments (`///`, `//!`) count as comments.

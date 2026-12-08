@@ -2,4 +2,9 @@
 source: crates/apsa_idl/tests/errors.rs
 expression: render(source)
 ---
-line 3, column 9: expected `:`
+Expected `:` here, found `uuid`.
+  at 3:9
+  2 | table T pk=id {
+> 3 |   1: id uuid;
+    |         ^^^^
+  4 | }

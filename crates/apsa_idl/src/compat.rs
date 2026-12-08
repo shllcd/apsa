@@ -1,43 +1,45 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::schema::{Annotation, Enum, Field, Index, Item, Job, Method, Queue, Schema, Service, Table, Union};
+use crate::schema::{
+    Annotation, AnnotationKind, Enum, Field, Index, Item, Job, Method, Queue, Schema, Service, Table, Union, reserved_ids,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Severity {
+pub enum ChangeSeverity {
     Safe,
     Breaking,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Change {
-    pub severity: Severity,
+    pub severity: ChangeSeverity,
     pub subject: String,
     pub detail: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Report {
+pub struct ChangeReport {
     pub changes: Vec<Change>,
 }
 
-pub fn check(old: &Schema, new: &Schema) -> Report {
-    let mut checker = Checker { old, new, report: Report::default() };
+pub fn check(old: &Schema, new: &Schema) -> ChangeReport {
+    let mut checker = Checker { old, new, report: ChangeReport::default() };
     checker.run();
     checker.report
 }
 
-impl Report {
+impl ChangeReport {
     pub fn is_empty(&self) -> bool {
         self.changes.is_empty()
     }
 
     pub fn is_breaking(&self) -> bool {
-        self.changes.iter().any(|change| change.severity == Severity::Breaking)
+        self.changes.iter().any(|change| change.severity == ChangeSeverity::Breaking)
     }
 }
 
-impl fmt::Display for Report {
+impl fmt::Display for ChangeReport {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (index, change) in self.changes.iter().enumerate() {
             if index > 0 {
@@ -52,8 +54,8 @@ impl fmt::Display for Report {
 impl fmt::Display for Change {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let severity = match self.severity {
-            Severity::Safe => "safe",
-            Severity::Breaking => "breaking",
+            ChangeSeverity::Safe => "safe",
+            ChangeSeverity::Breaking => "breaking",
         };
         write!(formatter, "{severity}: {}: {}", self.subject, self.detail)
     }
@@ -62,7 +64,7 @@ impl fmt::Display for Change {
 struct Checker<'a> {
     old: &'a Schema,
     new: &'a Schema,
-    report: Report,
+    report: ChangeReport,
 }
 
 impl Checker<'_> {
@@ -100,8 +102,8 @@ impl Checker<'_> {
 
     fn compare_struct(&mut self, old: &crate::schema::Struct, new: &crate::schema::Struct) {
         let subject = format!("struct `{}`", old.name);
-        self.compare_fields(&subject, &old.fields, &new.fields, &old.reserved);
-        self.compare_reserved(&subject, &old.reserved, &new.reserved);
+        self.compare_fields(&subject, &old.fields, &new.fields, &reserved_ids(&old.reserved));
+        self.compare_reserved(&subject, &reserved_ids(&old.reserved), &reserved_ids(&new.reserved));
     }
 
     fn compare_table(&mut self, old: &Table, new: &Table) {
@@ -109,8 +111,8 @@ impl Checker<'_> {
         if old.primary_key != new.primary_key {
             self.breaking(subject.clone(), format!("primary key changed from `{}` to `{}`", old.primary_key, new.primary_key));
         }
-        self.compare_fields(&subject, &old.fields, &new.fields, &old.reserved);
-        self.compare_reserved(&subject, &old.reserved, &new.reserved);
+        self.compare_fields(&subject, &old.fields, &new.fields, &reserved_ids(&old.reserved));
+        self.compare_reserved(&subject, &reserved_ids(&old.reserved), &reserved_ids(&new.reserved));
 
         let new_indexes: BTreeMap<&str, &Index> = new.indexes.iter().map(|index| (index.name.as_str(), index)).collect();
         for index in &old.indexes {
@@ -356,14 +358,14 @@ impl Checker<'_> {
     }
 
     fn safe(&mut self, subject: String, detail: String) {
-        self.report.changes.push(Change { severity: Severity::Safe, subject, detail });
+        self.report.changes.push(Change { severity: ChangeSeverity::Safe, subject, detail });
     }
 
     fn breaking(&mut self, subject: String, detail: String) {
-        self.report.changes.push(Change { severity: Severity::Breaking, subject, detail });
+        self.report.changes.push(Change { severity: ChangeSeverity::Breaking, subject, detail });
     }
 }
 
 fn is_idempotent(annotations: &[Annotation]) -> bool {
-    annotations.iter().any(|annotation| matches!(annotation, Annotation::Idempotent))
+    annotations.iter().any(|annotation| matches!(annotation.kind, AnnotationKind::Idempotent))
 }

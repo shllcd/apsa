@@ -2,10 +2,11 @@ use std::collections::HashMap;
 
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, Response};
 use lsp_types::{
-    DiagnosticSeverity, DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams, InitializeResult,
-    Position as LspPosition, PublishDiagnosticsParams, Range, SemanticToken, SemanticTokenType, SemanticTokens, SemanticTokensFullOptions,
-    SemanticTokensLegend, SemanticTokensOptions, SemanticTokensParams, SemanticTokensResult, SemanticTokensServerCapabilities,
-    ServerCapabilities, ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, Uri, WorkDoneProgressOptions,
+    CodeActionKind, CodeActionOptions, CodeActionParams, CodeActionProviderCapability, CodeActionResponse, DidChangeTextDocumentParams,
+    DidCloseTextDocumentParams, DidOpenTextDocumentParams, InitializeResult, PublishDiagnosticsParams, SemanticToken,
+    SemanticTokensFullOptions, SemanticTokensLegend, SemanticTokensOptions, SemanticTokensParams, SemanticTokensResult,
+    SemanticTokensServerCapabilities, ServerCapabilities, ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, Uri,
+    WorkDoneProgressOptions,
 };
 
 use crate::highlight::{HighlightKind, highlight};
@@ -22,6 +23,12 @@ pub enum ServerError {
     Disconnected,
 }
 
+#[derive(Clone, Debug)]
+struct Document {
+    text: String,
+    version: Option<i32>,
+}
+
 pub fn serve() -> Result<(), ServerError> {
     let (connection, io_threads) = Connection::stdio();
     let (initialize_id, _params) = connection.initialize_start()?;
@@ -31,7 +38,7 @@ pub fn serve() -> Result<(), ServerError> {
     };
     connection.initialize_finish(initialize_id, serde_json::to_value(result)?)?;
 
-    let mut documents: HashMap<String, String> = HashMap::new();
+    let mut documents: HashMap<String, Document> = HashMap::new();
     for message in &connection.receiver {
         match message {
             Message::Request(request) => {
@@ -56,29 +63,48 @@ pub fn serve() -> Result<(), ServerError> {
 
 fn capabilities() -> ServerCapabilities {
     let token_types = HighlightKind::ALL.iter().map(|kind| semantic_token_type(*kind)).collect();
-    let options = SemanticTokensOptions {
+    let semantic_tokens = SemanticTokensOptions {
         work_done_progress_options: WorkDoneProgressOptions::default(),
         legend: SemanticTokensLegend { token_types, token_modifiers: Vec::new() },
         range: None,
         full: Some(SemanticTokensFullOptions::Bool(true)),
     };
+    let code_actions = CodeActionOptions {
+        code_action_kinds: Some(vec![CodeActionKind::QUICKFIX]),
+        work_done_progress_options: WorkDoneProgressOptions::default(),
+        resolve_provider: Some(false),
+    };
     ServerCapabilities {
         text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
-        semantic_tokens_provider: Some(SemanticTokensServerCapabilities::SemanticTokensOptions(options)),
+        semantic_tokens_provider: Some(SemanticTokensServerCapabilities::SemanticTokensOptions(semantic_tokens)),
+        code_action_provider: Some(CodeActionProviderCapability::Options(code_actions)),
         ..ServerCapabilities::default()
     }
 }
 
-fn handle_request(connection: &Connection, documents: &HashMap<String, String>, request: Request) -> Result<(), ServerError> {
+fn handle_request(connection: &Connection, documents: &HashMap<String, Document>, request: Request) -> Result<(), ServerError> {
     match request.method.as_str() {
         "textDocument/semanticTokens/full" => {
             let Request { id, params, .. } = request;
             match serde_json::from_value::<SemanticTokensParams>(params) {
                 Ok(params) => {
-                    let source = documents.get(params.text_document.uri.as_str()).map(String::as_str).unwrap_or_default();
-                    let response =
-                        Response::new_ok(id, SemanticTokensResult::Tokens(SemanticTokens { result_id: None, data: encode(source) }));
+                    let source = documents.get(params.text_document.uri.as_str()).map_or("", |document| document.text.as_str());
+                    let response = Response::new_ok(
+                        id,
+                        SemanticTokensResult::Tokens(lsp_types::SemanticTokens { result_id: None, data: encode(source) }),
+                    );
                     send(connection, response.into())
+                }
+                Err(error) => send(connection, Response::new_err(id, ErrorCode::InvalidParams as i32, error.to_string()).into()),
+            }
+        }
+        "textDocument/codeAction" => {
+            let Request { id, params, .. } = request;
+            match serde_json::from_value::<CodeActionParams>(params) {
+                Ok(params) => {
+                    let source = documents.get(params.text_document.uri.as_str()).map_or("", |document| document.text.as_str());
+                    let actions: CodeActionResponse = crate::diagnostic::actions(&params, source);
+                    send(connection, Response::new_ok(id, actions).into())
                 }
                 Err(error) => send(connection, Response::new_err(id, ErrorCode::InvalidParams as i32, error.to_string()).into()),
             }
@@ -92,32 +118,32 @@ fn handle_request(connection: &Connection, documents: &HashMap<String, String>, 
 
 fn handle_notification(
     connection: &Connection,
-    documents: &mut HashMap<String, String>,
+    documents: &mut HashMap<String, Document>,
     notification: Notification,
 ) -> Result<bool, ServerError> {
     match notification.method.as_str() {
         "textDocument/didOpen" => {
             if let Ok(params) = serde_json::from_value::<DidOpenTextDocumentParams>(notification.params) {
                 let uri = params.text_document.uri;
-                let text = params.text_document.text;
-                documents.insert(uri.as_str().to_owned(), text.clone());
-                publish(connection, uri, &text)?;
+                let document = Document { text: params.text_document.text, version: Some(params.text_document.version) };
+                publish(connection, uri.clone(), &document)?;
+                documents.insert(uri.as_str().to_owned(), document);
             }
         }
         "textDocument/didChange" => {
             if let Ok(params) = serde_json::from_value::<DidChangeTextDocumentParams>(notification.params) {
                 let uri = params.text_document.uri;
                 if let Some(change) = params.content_changes.into_iter().last() {
-                    documents.insert(uri.as_str().to_owned(), change.text.clone());
-                    publish(connection, uri, &change.text)?;
+                    let document = Document { text: change.text, version: Some(params.text_document.version) };
+                    publish(connection, uri.clone(), &document)?;
+                    documents.insert(uri.as_str().to_owned(), document);
                 }
             }
         }
         "textDocument/didClose" => {
             if let Ok(params) = serde_json::from_value::<DidCloseTextDocumentParams>(notification.params) {
-                let uri = params.text_document.uri;
-                documents.remove(uri.as_str());
-                let params = PublishDiagnosticsParams { uri, diagnostics: Vec::new(), version: None };
+                documents.remove(params.text_document.uri.as_str());
+                let params = PublishDiagnosticsParams { uri: params.text_document.uri, diagnostics: Vec::new(), version: None };
                 send(connection, Notification::new("textDocument/publishDiagnostics".to_owned(), params).into())?;
             }
         }
@@ -127,25 +153,9 @@ fn handle_notification(
     Ok(false)
 }
 
-fn publish(connection: &Connection, uri: Uri, source: &str) -> Result<(), ServerError> {
-    let diagnostics = crate::diagnostics(source)
-        .into_iter()
-        .map(|diagnostic| lsp_types::Diagnostic {
-            range: Range {
-                start: LspPosition { line: diagnostic.line, character: diagnostic.column },
-                end: LspPosition { line: diagnostic.line, character: diagnostic.column + diagnostic.length },
-            },
-            severity: Some(DiagnosticSeverity::ERROR),
-            code: None,
-            code_description: None,
-            source: Some("apsa".to_owned()),
-            message: diagnostic.message,
-            related_information: None,
-            tags: None,
-            data: None,
-        })
-        .collect();
-    let params = PublishDiagnosticsParams { uri, diagnostics, version: None };
+fn publish(connection: &Connection, uri: Uri, document: &Document) -> Result<(), ServerError> {
+    let diagnostics = crate::diagnostic::diagnostics(&document.text, uri.as_str());
+    let params = PublishDiagnosticsParams { uri, diagnostics, version: document.version };
     send(connection, Notification::new("textDocument/publishDiagnostics".to_owned(), params).into())
 }
 
@@ -170,19 +180,19 @@ fn encode(source: &str) -> Vec<SemanticToken> {
         .collect()
 }
 
-fn semantic_token_type(kind: HighlightKind) -> SemanticTokenType {
+fn semantic_token_type(kind: HighlightKind) -> lsp_types::SemanticTokenType {
     match kind {
-        HighlightKind::Namespace => SemanticTokenType::NAMESPACE,
-        HighlightKind::Type => SemanticTokenType::TYPE,
-        HighlightKind::EnumMember => SemanticTokenType::ENUM_MEMBER,
-        HighlightKind::Keyword => SemanticTokenType::KEYWORD,
-        HighlightKind::Comment => SemanticTokenType::COMMENT,
-        HighlightKind::String => SemanticTokenType::STRING,
-        HighlightKind::Number => SemanticTokenType::NUMBER,
-        HighlightKind::Decorator => SemanticTokenType::DECORATOR,
-        HighlightKind::Property => SemanticTokenType::PROPERTY,
-        HighlightKind::Variable => SemanticTokenType::VARIABLE,
-        HighlightKind::Function => SemanticTokenType::FUNCTION,
+        HighlightKind::Namespace => lsp_types::SemanticTokenType::NAMESPACE,
+        HighlightKind::Type => lsp_types::SemanticTokenType::TYPE,
+        HighlightKind::EnumMember => lsp_types::SemanticTokenType::ENUM_MEMBER,
+        HighlightKind::Keyword => lsp_types::SemanticTokenType::KEYWORD,
+        HighlightKind::Comment => lsp_types::SemanticTokenType::COMMENT,
+        HighlightKind::String => lsp_types::SemanticTokenType::STRING,
+        HighlightKind::Number => lsp_types::SemanticTokenType::NUMBER,
+        HighlightKind::Decorator => lsp_types::SemanticTokenType::DECORATOR,
+        HighlightKind::Property => lsp_types::SemanticTokenType::PROPERTY,
+        HighlightKind::Variable => lsp_types::SemanticTokenType::VARIABLE,
+        HighlightKind::Function => lsp_types::SemanticTokenType::FUNCTION,
     }
 }
 

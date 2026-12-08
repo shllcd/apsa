@@ -20,8 +20,7 @@ rev = "42c20e0c840731253efb8a0db3ccb29add99e610"
 path = "editors/tree-sitter-apsa"
 
 [language_servers.apsa_lsp]
-language = "Apsa"
-languages = []
+languages = ["Apsa"]
 
 [language_servers.apsa_lsp.language_ids]
 

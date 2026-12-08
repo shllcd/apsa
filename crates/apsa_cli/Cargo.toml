@@ -15,8 +15,10 @@ path = "src/main.rs"
 lsp = ["dep:apsa_lsp"]
 
 [dependencies]
+apsa_idl.workspace = true
 apsa_lsp = { workspace = true, optional = true }
 clap.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

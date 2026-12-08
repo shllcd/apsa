@@ -2,10 +2,49 @@
 source: crates/apsa_idl/tests/errors.rs
 expression: "render(include_str!(\"fixtures/invalid/annotations.apsa\"))"
 ---
-line 5, column 3: enum `State`: duplicate variant `Draft`
-line 6, column 3: enum `State`: variant `Huge` value 300 does not fit the backing type
-line 12, column 6: table `T` field `note`: annotation `@idempotent` is not allowed on a field
-line 17, column 7: service `S` method `Do`: annotation `@retries` is not allowed on an rpc method
-line 18, column 7: service `S` method `Bad`: throws type `T` is not a union
-line 23, column 7: queue `Q` job `Go`: lease must be positive
-line 23, column 7: queue `Q` job `Go`: dedup field `missing` is not a field
+enum `State`: variant `Draft` is declared more than once.
+  at 5:3
+  4 |   Draft = 0,
+> 5 |   Draft = 1,
+    |   ^^^^^
+  6 |   Huge = 300,
+  note: first declared here (4:3)
+enum `State`: variant `Huge` value 300 does not fit backing type `u8`.
+  at 6:10
+  5 |   Draft = 1,
+> 6 |   Huge = 300,
+    |          ^^^
+  7 | }
+table `T` field `note`: annotation `@idempotent` is not allowed on a field.
+  at 11:3
+  10 |   1: id: uuid;
+> 11 |   @idempotent
+     |   ^^^^^^^^^^^
+  12 |   2: note: string;
+  fix: remove `@idempotent`
+service `S` method `Do`: annotation `@retries` is not allowed on an rpc method.
+  at 16:3
+  15 | service S {
+> 16 |   @retries(5)
+     |   ^^^^^^^^^^^
+  17 |   rpc Do @1 (T) -> T;
+  fix: remove `@retries`
+service `S` method `Bad`: `throws T` is not a union.
+  at 18:30
+  17 |   rpc Do @1 (T) -> T;
+> 18 |   rpc Bad @2 (T) -> T throws T;
+     |                              ^
+  19 | }
+queue `Q` job `Go`: `@lease` must be positive.
+  at 22:3
+  21 | queue Q {
+> 22 |   @lease(0s) @dedup(missing)
+     |   ^^^^^^^^^^
+  23 |   job Go @1 { 1: id: uuid; };
+queue `Q` job `Go`: `@dedup(missing)` names no field of this job.
+  at 22:14
+  21 | queue Q {
+> 22 |   @lease(0s) @dedup(missing)
+     |              ^^^^^^^^^^^^^^^
+  23 |   job Go @1 { 1: id: uuid; };
+  fix: remove `@dedup`

@@ -1,20 +1,20 @@
 use std::fmt;
 
 use crate::Error;
-use crate::diagnostic::Position;
+use crate::diagnostic::Span;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Schema {
     pub namespace: String,
+    pub namespace_span: Span,
     pub imports: Vec<Import>,
     pub items: Vec<Item>,
-    pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Import {
     pub path: String,
-    pub position: Position,
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,10 +35,14 @@ pub struct Field {
     pub default: Option<DefaultValue>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub id_span: Span,
+    pub name_span: Span,
+    pub ty_span: Span,
+    pub default_span: Option<Span>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub enum Ty {
     Bool,
     U8,
@@ -54,12 +58,12 @@ pub enum Ty {
     Uuid,
     Time,
     Bytes,
-    Str { max: Option<u64> },
+    Str { max: Option<u64>, span: Span },
     List(Box<Ty>),
-    Vec { item: Box<Ty>, max: Option<u64> },
+    Vec { item: Box<Ty>, max: Option<u64>, span: Span },
     Map { key: Box<Ty>, value: Box<Ty> },
-    Named { name: String, args: Vec<Ty> },
-    Optional(Box<Ty>),
+    Named { name: String, args: Vec<Ty>, span: Span },
+    Optional { inner: Box<Ty>, span: Span },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -72,8 +76,14 @@ pub enum DefaultValue {
     Default,
 }
 
+#[derive(Clone, Debug)]
+pub struct Annotation {
+    pub kind: AnnotationKind,
+    pub span: Span,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum Annotation {
+pub enum AnnotationKind {
     Idempotent,
     Deprecated { reason: Option<String> },
     RenameAll { rule: RenameRule },
@@ -95,10 +105,12 @@ pub enum RenameRule {
 pub struct Struct {
     pub name: String,
     pub fields: Vec<Field>,
-    pub reserved: Vec<u16>,
+    pub reserved: Vec<ReservedId>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub keyword_span: Span,
+    pub name_span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -106,13 +118,22 @@ pub struct Table {
     pub name: String,
     pub primary_key: String,
     pub fields: Vec<Field>,
-    pub reserved: Vec<u16>,
+    pub reserved: Vec<ReservedId>,
     pub references: Vec<Reference>,
     pub indexes: Vec<Index>,
     pub buckets: Vec<Bucket>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub keyword_span: Span,
+    pub name_span: Span,
+    pub primary_key_span: Span,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReservedId {
+    pub value: u16,
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,7 +142,10 @@ pub struct Reference {
     pub table: String,
     pub key: String,
     pub is_cascade: bool,
-    pub position: Position,
+    pub span: Span,
+    pub field_span: Span,
+    pub table_span: Span,
+    pub key_span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,13 +153,15 @@ pub struct Index {
     pub name: String,
     pub keys: Vec<IndexKey>,
     pub is_unique: bool,
-    pub position: Position,
+    pub span: Span,
+    pub name_span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct IndexKey {
     pub field: String,
     pub is_multi: bool,
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,7 +169,10 @@ pub struct Bucket {
     pub name: String,
     pub key: String,
     pub max_bytes: Option<u64>,
-    pub position: Position,
+    pub span: Span,
+    pub name_span: Span,
+    pub key_span: Span,
+    pub max_span: Option<Span>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -153,7 +182,9 @@ pub struct Enum {
     pub variants: Vec<EnumVariant>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub keyword_span: Span,
+    pub name_span: Span,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,7 +200,9 @@ pub struct EnumVariant {
     pub value: u32,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub name_span: Span,
+    pub value_span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -178,7 +211,9 @@ pub struct Union {
     pub variants: Vec<UnionVariant>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub keyword_span: Span,
+    pub name_span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -188,7 +223,9 @@ pub struct UnionVariant {
     pub fields: Vec<Field>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub id_span: Span,
+    pub name_span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -197,7 +234,9 @@ pub struct Service {
     pub methods: Vec<Method>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub keyword_span: Span,
+    pub name_span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -209,7 +248,9 @@ pub struct Method {
     pub throws: Option<Ty>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub name_span: Span,
+    pub ordinal_span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -218,7 +259,9 @@ pub struct Queue {
     pub jobs: Vec<Job>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub keyword_span: Span,
+    pub name_span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -228,7 +271,9 @@ pub struct Job {
     pub fields: Vec<Field>,
     pub annotations: Vec<Annotation>,
     pub doc: Option<String>,
-    pub position: Position,
+    pub span: Span,
+    pub name_span: Span,
+    pub ordinal_span: Span,
 }
 
 impl Schema {
@@ -285,25 +330,93 @@ impl Item {
         }
     }
 
-    pub fn position(&self) -> Position {
+    pub fn span(&self) -> Span {
         match self {
-            Self::Struct(structure) => structure.position,
-            Self::Table(table) => table.position,
-            Self::Enum(enumeration) => enumeration.position,
-            Self::Union(union) => union.position,
-            Self::Service(service) => service.position,
-            Self::Queue(queue) => queue.position,
+            Self::Struct(structure) => structure.span,
+            Self::Table(table) => table.span,
+            Self::Enum(enumeration) => enumeration.span,
+            Self::Union(union) => union.span,
+            Self::Service(service) => service.span,
+            Self::Queue(queue) => queue.span,
+        }
+    }
+
+    pub fn name_span(&self) -> Span {
+        match self {
+            Self::Struct(structure) => structure.name_span,
+            Self::Table(table) => table.name_span,
+            Self::Enum(enumeration) => enumeration.name_span,
+            Self::Union(union) => union.name_span,
+            Self::Service(service) => service.name_span,
+            Self::Queue(queue) => queue.name_span,
         }
     }
 }
 
 impl Ty {
     pub fn is_optional(&self) -> bool {
-        matches!(self, Self::Optional(_))
+        matches!(self, Self::Optional { .. })
+    }
+
+    pub fn span(&self) -> Option<Span> {
+        match self {
+            Self::Str { span, .. } | Self::Vec { span, .. } | Self::Named { span, .. } | Self::Optional { span, .. } => Some(*span),
+            _ => None,
+        }
     }
 }
 
+impl PartialEq for Ty {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Bool, Self::Bool)
+            | (Self::U8, Self::U8)
+            | (Self::U16, Self::U16)
+            | (Self::U32, Self::U32)
+            | (Self::U64, Self::U64)
+            | (Self::I8, Self::I8)
+            | (Self::I16, Self::I16)
+            | (Self::I32, Self::I32)
+            | (Self::I64, Self::I64)
+            | (Self::F32, Self::F32)
+            | (Self::F64, Self::F64)
+            | (Self::Uuid, Self::Uuid)
+            | (Self::Time, Self::Time)
+            | (Self::Bytes, Self::Bytes) => true,
+            (Self::Str { max: left, .. }, Self::Str { max: right, .. }) => left == right,
+            (Self::List(left), Self::List(right)) => left == right,
+            (Self::Vec { item: left, max: left_max, .. }, Self::Vec { item: right, max: right_max, .. }) => {
+                left == right && left_max == right_max
+            }
+            (Self::Map { key: left_key, value: left_value }, Self::Map { key: right_key, value: right_value }) => {
+                left_key == right_key && left_value == right_value
+            }
+            (Self::Named { name: left, args: left_args, .. }, Self::Named { name: right, args: right_args, .. }) => {
+                left == right && left_args == right_args
+            }
+            (Self::Optional { inner: left, .. }, Self::Optional { inner: right, .. }) => left == right,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Ty {}
+
+impl PartialEq for IndexKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.field == other.field && self.is_multi == other.is_multi
+    }
+}
+
+impl Eq for IndexKey {}
+
 impl Annotation {
+    pub fn name(&self) -> &'static str {
+        self.kind.name()
+    }
+}
+
+impl AnnotationKind {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Idempotent => "idempotent",
@@ -313,6 +426,20 @@ impl Annotation {
             Self::Dedup { .. } => "dedup",
             Self::Lease { .. } => "lease",
         }
+    }
+}
+
+impl PartialEq for Annotation {
+    fn eq(&self, other: &Self) -> bool {
+        self.kind == other.kind
+    }
+}
+
+impl Eq for Annotation {}
+
+impl std::hash::Hash for Annotation {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.kind.hash(state);
     }
 }
 
@@ -356,14 +483,14 @@ impl fmt::Display for Ty {
             Self::Uuid => formatter.write_str("uuid"),
             Self::Time => formatter.write_str("time"),
             Self::Bytes => formatter.write_str("bytes"),
-            Self::Str { max: None } => formatter.write_str("string"),
-            Self::Str { max: Some(max) } => write!(formatter, "str(max={max})"),
+            Self::Str { max: None, .. } => formatter.write_str("string"),
+            Self::Str { max: Some(max), .. } => write!(formatter, "str(max={max})"),
             Self::List(item) => write!(formatter, "[{item}]"),
-            Self::Vec { item, max: None } => write!(formatter, "vec<{item}>"),
-            Self::Vec { item, max: Some(max) } => write!(formatter, "vec<{item}, max={max}>"),
+            Self::Vec { item, max: None, .. } => write!(formatter, "vec<{item}>"),
+            Self::Vec { item, max: Some(max), .. } => write!(formatter, "vec<{item}, max={max}>"),
             Self::Map { key, value } => write!(formatter, "{{{key}: {value}}}"),
-            Self::Named { name, args } if args.is_empty() => formatter.write_str(name),
-            Self::Named { name, args } => {
+            Self::Named { name, args, .. } if args.is_empty() => formatter.write_str(name),
+            Self::Named { name, args, .. } => {
                 write!(formatter, "{name}<")?;
                 for (index, arg) in args.iter().enumerate() {
                     if index > 0 {
@@ -373,7 +500,29 @@ impl fmt::Display for Ty {
                 }
                 formatter.write_str(">")
             }
-            Self::Optional(inner) => write!(formatter, "{inner}?"),
+            Self::Optional { inner, .. } => write!(formatter, "{inner}?"),
         }
     }
+}
+
+impl Backing {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::U8 => "u8",
+            Self::U16 => "u16",
+            Self::U32 => "u32",
+        }
+    }
+
+    pub fn maximum(self) -> u32 {
+        match self {
+            Self::U8 => u32::from(u8::MAX),
+            Self::U16 => u32::from(u16::MAX),
+            Self::U32 => u32::MAX,
+        }
+    }
+}
+
+pub fn reserved_ids(reserved: &[ReservedId]) -> Vec<u16> {
+    reserved.iter().map(|id| id.value).collect()
 }

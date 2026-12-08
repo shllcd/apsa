@@ -1,33 +1,34 @@
-use crate::diagnostic::{Diagnostic, Error};
+use crate::diagnostic::catalog::Code;
+use crate::diagnostic::{Report, Span};
 use crate::schema::{
-    Annotation, Backing, Bucket, DefaultValue, Enum, EnumVariant, Field, Import, Index, IndexKey, Item, Job, Method, Queue, Reference,
-    RenameRule, Schema, Service, Struct, Table, Ty, Union, UnionVariant,
+    Annotation, AnnotationKind, Backing, Bucket, DefaultValue, Enum, EnumVariant, Field, Import, Index, IndexKey, Item, Job, Method, Queue,
+    Reference, RenameRule, ReservedId, Schema, Service, Struct, Table, Ty, Union, UnionVariant,
 };
-use crate::syntax::lexer::{Token, TokenKind, lex};
+use crate::syntax::lexer::{Token, TokenKind, run};
 
-pub fn parse(source: &str) -> Result<Schema, Error> {
-    Parser { tokens: lex(source)?, index: 0 }.parse_schema()
+pub fn parse(source: &str) -> Result<Schema, Report> {
+    Parser { tokens: run(source)?, index: 0, last: Span::EMPTY, doc_span: None }.parse_schema()
 }
 
 struct Parser {
     tokens: Vec<Token>,
     index: usize,
+    last: Span,
+    doc_span: Option<Span>,
 }
 
 impl Parser {
-    fn parse_schema(&mut self) -> Result<Schema, Error> {
+    fn parse_schema(&mut self) -> Result<Schema, Report> {
         self.expect_ident("namespace")?;
-        let position = self.peek().position;
-        let namespace = self.parse_dotted_name()?;
+        let (namespace, namespace_span) = self.parse_dotted_name()?;
         self.expect(TokenKind::Semicolon, "`;`")?;
 
         let mut imports = Vec::new();
         while self.at_ident("import") {
             self.bump();
-            let position = self.peek().position;
-            let path = self.expect_string()?;
+            let (path, span) = self.expect_string()?;
             self.expect(TokenKind::Semicolon, "`;`")?;
-            imports.push(Import { path, position });
+            imports.push(Import { path, span });
         }
 
         let mut items = Vec::new();
@@ -35,29 +36,27 @@ impl Parser {
             items.push(self.parse_item()?);
         }
 
-        Ok(Schema { namespace, imports, items, position })
+        Ok(Schema { namespace, namespace_span, imports, items })
     }
 
-    fn parse_item(&mut self) -> Result<Item, Error> {
+    fn parse_item(&mut self) -> Result<Item, Report> {
         let doc = self.take_doc();
         let annotations = self.parse_annotations()?;
-        let word = self.expect_any_ident()?;
+        let (word, keyword) = self.expect_any_ident()?;
         match word.as_str() {
-            "struct" => Ok(Item::Struct(self.parse_struct(doc, annotations)?)),
-            "table" => Ok(Item::Table(self.parse_table(doc, annotations)?)),
-            "enum" => Ok(Item::Enum(self.parse_enum(doc, annotations)?)),
-            "union" => Ok(Item::Union(self.parse_union(doc, annotations)?)),
-            "service" => Ok(Item::Service(self.parse_service(doc, annotations)?)),
-            "queue" => Ok(Item::Queue(self.parse_queue(doc, annotations)?)),
-            other => self.error(format!("expected `struct`, `table`, `enum`, `union`, `service` or `queue`, found `{other}`")),
+            "struct" => Ok(Item::Struct(self.parse_struct(doc, annotations, keyword)?)),
+            "table" => Ok(Item::Table(self.parse_table(doc, annotations, keyword)?)),
+            "enum" => Ok(Item::Enum(self.parse_enum(doc, annotations, keyword)?)),
+            "union" => Ok(Item::Union(self.parse_union(doc, annotations, keyword)?)),
+            "service" => Ok(Item::Service(self.parse_service(doc, annotations, keyword)?)),
+            "queue" => Ok(Item::Queue(self.parse_queue(doc, annotations, keyword)?)),
+            _ => Err(self.found(Code::ExpectedItem)),
         }
     }
 
-    fn parse_struct(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Struct, Error> {
-        let position = self.peek().position;
-        let name = self.expect_any_ident()?;
+    fn parse_struct(&mut self, doc: Option<String>, annotations: Vec<Annotation>, keyword: Span) -> Result<Struct, Report> {
+        let (name, name_span) = self.expect_any_ident()?;
         self.expect(TokenKind::BraceOpen, "`{`")?;
-
         let mut fields = Vec::new();
         let mut reserved = Vec::new();
         loop {
@@ -69,23 +68,21 @@ impl Parser {
             match self.peek().kind.clone() {
                 TokenKind::Number(_) => fields.push(self.parse_field(doc, annotations)?),
                 TokenKind::Ident(word) if word == "reserved" => {
-                    self.reject_metadata(&word, doc, &annotations)?;
+                    self.reject_metadata("reserved", self.doc_span, &annotations)?;
                     self.bump();
                     reserved.extend(self.parse_reserved()?);
                 }
-                _ => return self.error("expected a field or `reserved`"),
+                _ => return Err(self.found(Code::ExpectedStructMember)),
             }
         }
-
-        Ok(Struct { name, fields, reserved, annotations, doc, position })
+        Ok(Struct { name, fields, reserved, annotations, doc, span: self.span_from(keyword), keyword_span: keyword, name_span })
     }
 
-    fn parse_table(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Table, Error> {
-        let position = self.peek().position;
-        let name = self.expect_any_ident()?;
+    fn parse_table(&mut self, doc: Option<String>, annotations: Vec<Annotation>, keyword: Span) -> Result<Table, Report> {
+        let (name, name_span) = self.expect_any_ident()?;
         self.expect_ident("pk")?;
         self.expect(TokenKind::Equals, "`=`")?;
-        let primary_key = self.expect_any_ident()?;
+        let (primary_key, primary_key_span) = self.expect_any_ident()?;
         self.expect(TokenKind::BraceOpen, "`{`")?;
 
         let mut fields = Vec::new();
@@ -102,63 +99,95 @@ impl Parser {
             let annotations = self.parse_annotations()?;
             match self.peek().kind.clone() {
                 TokenKind::Number(_) => fields.push(self.parse_field(doc, annotations)?),
-                TokenKind::Ident(word) => {
-                    self.reject_metadata(&word, doc, &annotations)?;
-                    self.bump();
+                TokenKind::Ident(word) if matches!(word.as_str(), "reserved" | "reference" | "index" | "bucket") => {
+                    self.reject_metadata(&word, self.doc_span, &annotations)?;
+                    let member = self.bump().span;
                     match word.as_str() {
                         "reserved" => reserved.extend(self.parse_reserved()?),
-                        "reference" => references.push(self.parse_reference()?),
-                        "index" => indexes.push(self.parse_index()?),
-                        "bucket" => buckets.push(self.parse_bucket()?),
-                        other => {
-                            return self.error(format!("expected `reserved`, `reference`, `index` or `bucket`, found `{other}`"));
-                        }
+                        "reference" => references.push(self.parse_reference(member)?),
+                        "index" => indexes.push(self.parse_index(member)?),
+                        _ => buckets.push(self.parse_bucket(member)?),
                     }
                 }
-                _ => return self.error("expected a field id or a table member"),
+                _ => return Err(self.found(Code::ExpectedTableMember)),
             }
         }
 
-        Ok(Table { name, primary_key, fields, reserved, references, indexes, buckets, annotations, doc, position })
+        Ok(Table {
+            name,
+            primary_key,
+            fields,
+            reserved,
+            references,
+            indexes,
+            buckets,
+            annotations,
+            doc,
+            span: self.span_from(keyword),
+            keyword_span: keyword,
+            name_span,
+            primary_key_span,
+        })
     }
 
-    fn parse_field(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Field, Error> {
-        let id = self.expect_u16()?;
+    fn parse_field(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Field, Report> {
+        let (id, id_span) = self.expect_u16()?;
         self.expect(TokenKind::Colon, "`:`")?;
-        let position = self.peek().position;
-        let name = self.expect_any_ident()?;
+        let (name, name_span) = self.expect_any_ident()?;
         self.expect(TokenKind::Colon, "`:`")?;
+        let ty_start = self.peek().span;
         let ty = self.parse_type()?;
-        let default = if self.eat(&TokenKind::Equals) { Some(self.parse_default()?) } else { None };
+        let ty_span = self.span_from(ty_start);
+        let default = if self.eat(&TokenKind::Equals) {
+            let default_span = self.peek().span;
+            Some((self.parse_default()?, self.span_from(default_span)))
+        } else {
+            None
+        };
         self.expect(TokenKind::Semicolon, "`;`")?;
-        Ok(Field { id, name, ty, default, annotations, doc, position })
+        Ok(Field {
+            id,
+            name,
+            ty,
+            default: default.as_ref().map(|(value, _)| value.clone()),
+            annotations,
+            doc,
+            span: Span::new(id_span.start, self.last.end),
+            id_span,
+            name_span,
+            ty_span,
+            default_span: default.map(|(_, span)| span),
+        })
     }
 
-    fn parse_reserved(&mut self) -> Result<Vec<u16>, Error> {
-        let mut ids = vec![self.expect_u16()?];
+    fn parse_reserved(&mut self) -> Result<Vec<ReservedId>, Report> {
+        let mut ids = vec![self.reserved_id()?];
         while self.eat(&TokenKind::Comma) {
-            ids.push(self.expect_u16()?);
+            ids.push(self.reserved_id()?);
         }
         self.expect(TokenKind::Semicolon, "`;`")?;
         Ok(ids)
     }
 
-    fn parse_reference(&mut self) -> Result<Reference, Error> {
-        let position = self.peek().position;
-        let field = self.expect_any_ident()?;
+    fn reserved_id(&mut self) -> Result<ReservedId, Report> {
+        let (value, span) = self.expect_u16()?;
+        Ok(ReservedId { value, span })
+    }
+
+    fn parse_reference(&mut self, keyword: Span) -> Result<Reference, Report> {
+        let (field, field_span) = self.expect_any_ident()?;
         self.expect_ident("to")?;
-        let table = self.parse_dotted_name()?;
+        let (table, table_span) = self.parse_dotted_name()?;
         self.expect(TokenKind::ParenOpen, "`(`")?;
-        let key = self.expect_any_ident()?;
+        let (key, key_span) = self.expect_any_ident()?;
         self.expect(TokenKind::ParenClose, "`)`")?;
         let is_cascade = self.eat_ident("cascade");
         self.expect(TokenKind::Semicolon, "`;`")?;
-        Ok(Reference { field, table, key, is_cascade, position })
+        Ok(Reference { field, table, key, is_cascade, span: Span::new(keyword.start, self.last.end), field_span, table_span, key_span })
     }
 
-    fn parse_index(&mut self) -> Result<Index, Error> {
-        let position = self.peek().position;
-        let name = self.expect_any_ident()?;
+    fn parse_index(&mut self, keyword: Span) -> Result<Index, Report> {
+        let (name, name_span) = self.expect_any_ident()?;
         self.expect(TokenKind::ParenOpen, "`(`")?;
         let mut keys = vec![self.parse_index_key()?];
         while self.eat(&TokenKind::Comma) {
@@ -167,45 +196,48 @@ impl Parser {
         self.expect(TokenKind::ParenClose, "`)`")?;
         let is_unique = self.eat_ident("unique");
         self.expect(TokenKind::Semicolon, "`;`")?;
-        Ok(Index { name, keys, is_unique, position })
+        Ok(Index { name, keys, is_unique, span: Span::new(keyword.start, self.last.end), name_span })
     }
 
-    fn parse_index_key(&mut self) -> Result<IndexKey, Error> {
-        let field = self.expect_any_ident()?;
+    fn parse_index_key(&mut self) -> Result<IndexKey, Report> {
+        let (field, field_span) = self.expect_any_ident()?;
         let is_multi = if self.eat(&TokenKind::BracketOpen) {
             self.expect(TokenKind::BracketClose, "`]`")?;
             true
         } else {
             false
         };
-        Ok(IndexKey { field, is_multi })
+        Ok(IndexKey { field, is_multi, span: Span::new(field_span.start, self.last.end) })
     }
 
-    fn parse_bucket(&mut self) -> Result<Bucket, Error> {
-        let position = self.peek().position;
-        let name = self.expect_any_ident()?;
+    fn parse_bucket(&mut self, keyword: Span) -> Result<Bucket, Report> {
+        let (name, name_span) = self.expect_any_ident()?;
         self.expect_ident("key")?;
         self.expect(TokenKind::Equals, "`=`")?;
-        let key = self.expect_any_ident()?;
+        let (key, key_span) = self.expect_any_ident()?;
+        let mut max_span = None;
         let max_bytes = if self.eat_ident("max") {
             self.expect(TokenKind::Equals, "`=`")?;
-            Some(self.parse_size()?)
+            let start = self.peek().span;
+            let value = self.parse_size()?;
+            max_span = Some(self.span_from(start));
+            Some(value)
         } else {
             None
         };
         self.expect(TokenKind::Semicolon, "`;`")?;
-        Ok(Bucket { name, key, max_bytes, position })
+        Ok(Bucket { name, key, max_bytes, span: Span::new(keyword.start, self.last.end), name_span, key_span, max_span })
     }
 
-    fn parse_enum(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Enum, Error> {
-        let position = self.peek().position;
-        let name = self.expect_any_ident()?;
+    fn parse_enum(&mut self, doc: Option<String>, annotations: Vec<Annotation>, keyword: Span) -> Result<Enum, Report> {
+        let (name, name_span) = self.expect_any_ident()?;
         self.expect(TokenKind::Colon, "`:`")?;
-        let backing = match self.expect_any_ident()?.as_str() {
+        let (backing_word, _) = self.expect_any_ident()?;
+        let backing = match backing_word.as_str() {
             "u8" => Backing::U8,
             "u16" => Backing::U16,
             "u32" => Backing::U32,
-            other => return self.error(format!("expected `u8`, `u16` or `u32`, found `{other}`")),
+            _ => return Err(self.found(Code::ExpectedEnumBacking)),
         };
         self.expect(TokenKind::BraceOpen, "`{`")?;
 
@@ -213,33 +245,41 @@ impl Parser {
         while !self.eat(&TokenKind::BraceClose) {
             let doc = self.take_doc();
             let annotations = self.parse_annotations()?;
-            let position = self.peek().position;
-            let name = self.expect_any_ident()?;
+            let start = self.peek().span;
+            let (variant, name_span) = self.expect_any_ident()?;
             self.expect(TokenKind::Equals, "`=`")?;
-            let value = self.expect_u32()?;
-            variants.push(EnumVariant { name, value, annotations, doc, position });
+            let value_start = self.peek().span;
+            let (value, _) = self.expect_u32()?;
+            variants.push(EnumVariant {
+                name: variant,
+                value,
+                annotations,
+                doc,
+                span: Span::new(start.start, self.last.end),
+                name_span,
+                value_span: self.span_from(value_start),
+            });
             if !self.eat(&TokenKind::Comma) {
                 self.expect(TokenKind::BraceClose, "`}`")?;
                 break;
             }
         }
 
-        Ok(Enum { name, backing, variants, annotations, doc, position })
+        Ok(Enum { name, backing, variants, annotations, doc, span: self.span_from(keyword), keyword_span: keyword, name_span })
     }
 
-    fn parse_union(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Union, Error> {
-        let position = self.peek().position;
-        let name = self.expect_any_ident()?;
+    fn parse_union(&mut self, doc: Option<String>, annotations: Vec<Annotation>, keyword: Span) -> Result<Union, Report> {
+        let (name, name_span) = self.expect_any_ident()?;
         self.expect(TokenKind::BraceOpen, "`{`")?;
 
         let mut variants = Vec::new();
         while !self.eat(&TokenKind::BraceClose) {
             let doc = self.take_doc();
             let annotations = self.parse_annotations()?;
-            let position = self.peek().position;
-            let id = self.expect_u16()?;
+            let start = self.peek().span;
+            let (id, id_span) = self.expect_u16()?;
             self.expect(TokenKind::Colon, "`:`")?;
-            let name = self.expect_any_ident()?;
+            let (variant, name_span) = self.expect_any_ident()?;
             self.expect(TokenKind::BraceOpen, "`{`")?;
             let mut fields = Vec::new();
             while !self.eat(&TokenKind::BraceClose) {
@@ -247,17 +287,25 @@ impl Parser {
                 let annotations = self.parse_annotations()?;
                 fields.push(self.parse_field(doc, annotations)?);
             }
-            variants.push(UnionVariant { id, name, fields, annotations, doc, position });
+            variants.push(UnionVariant {
+                id,
+                name: variant,
+                fields,
+                annotations,
+                doc,
+                span: Span::new(start.start, self.last.end),
+                id_span,
+                name_span,
+            });
             self.eat(&TokenKind::Semicolon);
             self.eat(&TokenKind::Comma);
         }
 
-        Ok(Union { name, variants, annotations, doc, position })
+        Ok(Union { name, variants, annotations, doc, span: self.span_from(keyword), keyword_span: keyword, name_span })
     }
 
-    fn parse_service(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Service, Error> {
-        let position = self.peek().position;
-        let name = self.expect_any_ident()?;
+    fn parse_service(&mut self, doc: Option<String>, annotations: Vec<Annotation>, keyword: Span) -> Result<Service, Report> {
+        let (name, name_span) = self.expect_any_ident()?;
         self.expect(TokenKind::BraceOpen, "`{`")?;
 
         let mut methods = Vec::new();
@@ -265,10 +313,10 @@ impl Parser {
             let doc = self.take_doc();
             let annotations = self.parse_annotations()?;
             self.expect_ident("rpc")?;
-            let position = self.peek().position;
-            let name = self.expect_any_ident()?;
+            let start = self.peek().span;
+            let (method, name_span) = self.expect_any_ident()?;
             self.expect(TokenKind::At, "`@`")?;
-            let ordinal = self.expect_u16()?;
+            let (ordinal, ordinal_span) = self.expect_u16()?;
             self.expect(TokenKind::ParenOpen, "`(`")?;
             let input = self.parse_type()?;
             self.expect(TokenKind::ParenClose, "`)`")?;
@@ -276,15 +324,25 @@ impl Parser {
             let output = self.parse_type()?;
             let throws = if self.eat_ident("throws") { Some(self.parse_type()?) } else { None };
             self.expect(TokenKind::Semicolon, "`;`")?;
-            methods.push(Method { name, ordinal, input, output, throws, annotations, doc, position });
+            methods.push(Method {
+                name: method,
+                ordinal,
+                input,
+                output,
+                throws,
+                annotations,
+                doc,
+                span: Span::new(start.start, self.last.end),
+                name_span,
+                ordinal_span,
+            });
         }
 
-        Ok(Service { name, methods, annotations, doc, position })
+        Ok(Service { name, methods, annotations, doc, span: self.span_from(keyword), keyword_span: keyword, name_span })
     }
 
-    fn parse_queue(&mut self, doc: Option<String>, annotations: Vec<Annotation>) -> Result<Queue, Error> {
-        let position = self.peek().position;
-        let name = self.expect_any_ident()?;
+    fn parse_queue(&mut self, doc: Option<String>, annotations: Vec<Annotation>, keyword: Span) -> Result<Queue, Report> {
+        let (name, name_span) = self.expect_any_ident()?;
         self.expect(TokenKind::BraceOpen, "`{`")?;
 
         let mut jobs = Vec::new();
@@ -292,10 +350,10 @@ impl Parser {
             let doc = self.take_doc();
             let annotations = self.parse_annotations()?;
             self.expect_ident("job")?;
-            let position = self.peek().position;
-            let name = self.expect_any_ident()?;
+            let start = self.peek().span;
+            let (job, name_span) = self.expect_any_ident()?;
             self.expect(TokenKind::At, "`@`")?;
-            let ordinal = self.expect_u16()?;
+            let (ordinal, ordinal_span) = self.expect_u16()?;
             self.expect(TokenKind::BraceOpen, "`{`")?;
             let mut fields = Vec::new();
             while !self.eat(&TokenKind::BraceClose) {
@@ -304,13 +362,23 @@ impl Parser {
                 fields.push(self.parse_field(doc, annotations)?);
             }
             self.eat(&TokenKind::Semicolon);
-            jobs.push(Job { name, ordinal, fields, annotations, doc, position });
+            jobs.push(Job {
+                name: job,
+                ordinal,
+                fields,
+                annotations,
+                doc,
+                span: Span::new(start.start, self.last.end),
+                name_span,
+                ordinal_span,
+            });
         }
 
-        Ok(Queue { name, jobs, annotations, doc, position })
+        Ok(Queue { name, jobs, annotations, doc, span: self.span_from(keyword), keyword_span: keyword, name_span })
     }
 
-    fn parse_type(&mut self) -> Result<Ty, Error> {
+    fn parse_type(&mut self) -> Result<Ty, Report> {
+        let start = self.peek().span;
         let ty = match self.peek().kind.clone() {
             TokenKind::BraceOpen => {
                 self.bump();
@@ -328,17 +396,17 @@ impl Parser {
             }
             TokenKind::Ident(word) => {
                 self.bump();
-                self.parse_named_type(word)?
+                self.parse_named_type(word, start)?
             }
-            _ => return self.error("expected a type"),
+            _ => return Err(self.found(Code::ExpectedType)),
         };
         if self.eat(&TokenKind::Question) {
-            return Ok(Ty::Optional(Box::new(ty)));
+            return Ok(Ty::Optional { inner: Box::new(ty), span: self.span_from(start) });
         }
         Ok(ty)
     }
 
-    fn parse_named_type(&mut self, word: String) -> Result<Ty, Error> {
+    fn parse_named_type(&mut self, word: String, start: Span) -> Result<Ty, Report> {
         let ty = match word.as_str() {
             "bool" => Ty::Bool,
             "u8" => Ty::U8,
@@ -354,7 +422,7 @@ impl Parser {
             "uuid" => Ty::Uuid,
             "time" => Ty::Time,
             "bytes" => Ty::Bytes,
-            "string" => Ty::Str { max: None },
+            "string" => Ty::Str { max: None, span: Span::new(start.start, self.last.end) },
             "str" => {
                 let max = if self.eat(&TokenKind::ParenOpen) {
                     self.expect_ident("max")?;
@@ -365,7 +433,7 @@ impl Parser {
                 } else {
                     None
                 };
-                Ty::Str { max }
+                Ty::Str { max, span: Span::new(start.start, self.last.end) }
             }
             "vec" => {
                 self.expect(TokenKind::AngleOpen, "`<`")?;
@@ -375,13 +443,13 @@ impl Parser {
                 self.expect(TokenKind::Equals, "`=`")?;
                 let max = self.parse_size()?;
                 self.expect(TokenKind::AngleClose, "`>`")?;
-                Ty::Vec { item: Box::new(item), max: Some(max) }
+                Ty::Vec { item: Box::new(item), max: Some(max), span: Span::new(start.start, self.last.end) }
             }
             _ => {
                 let mut name = word;
                 while self.eat(&TokenKind::Dot) {
                     name.push('.');
-                    name.push_str(&self.expect_any_ident()?);
+                    name.push_str(&self.expect_any_ident()?.0);
                 }
                 let mut args = Vec::new();
                 if self.eat(&TokenKind::AngleOpen) {
@@ -391,22 +459,23 @@ impl Parser {
                     }
                     self.expect(TokenKind::AngleClose, "`>`")?;
                 }
-                Ty::Named { name, args }
+                Ty::Named { name, args, span: Span::new(start.start, self.last.end) }
             }
         };
         Ok(ty)
     }
 
-    fn parse_default(&mut self) -> Result<DefaultValue, Error> {
+    fn parse_default(&mut self) -> Result<DefaultValue, Report> {
+        let start = self.peek().span;
         match self.peek().kind.clone() {
             TokenKind::Minus => {
                 self.bump();
-                let text = self.expect_number()?;
-                self.default_number(&format!("-{text}"))
+                let text = self.expect_number()?.0;
+                self.default_number(&format!("-{text}"), start)
             }
             TokenKind::Number(text) => {
                 self.bump();
-                self.default_number(&text)
+                self.default_number(&text, start)
             }
             TokenKind::Str(text) => {
                 self.bump();
@@ -422,139 +491,148 @@ impl Parser {
                         let mut path = word;
                         while self.eat(&TokenKind::Dot) {
                             path.push('.');
-                            path.push_str(&self.expect_any_ident()?);
+                            path.push_str(&self.expect_any_ident()?.0);
                         }
                         Ok(DefaultValue::Enum(path))
                     }
                 }
             }
-            _ => self.error("expected a default value"),
+            _ => Err(self.found(Code::ExpectedDefault)),
         }
     }
 
-    fn default_number(&self, text: &str) -> Result<DefaultValue, Error> {
+    fn default_number(&self, text: &str, span: Span) -> Result<DefaultValue, Report> {
         if text.contains('.') {
-            let value = text.parse::<f64>().map_err(|_| Error::at(self.peek().position, format!("invalid float `{text}`")))?;
+            let value = text
+                .parse::<f64>()
+                .map_err(|_| Report::new(Code::InvalidNumber, span).arg("text", text.to_owned()).arg("kind", "float".to_owned()))?;
             return Ok(DefaultValue::Float(value));
         }
-        let value = text.parse::<i64>().map_err(|_| Error::at(self.peek().position, format!("invalid integer `{text}`")))?;
+        let value = text
+            .parse::<i64>()
+            .map_err(|_| Report::new(Code::InvalidNumber, span).arg("text", text.to_owned()).arg("kind", "integer".to_owned()))?;
         Ok(DefaultValue::Integer(value))
     }
 
-    fn parse_annotations(&mut self) -> Result<Vec<Annotation>, Error> {
+    fn parse_annotations(&mut self) -> Result<Vec<Annotation>, Report> {
         let mut annotations = Vec::new();
         while self.at(&TokenKind::At) {
-            self.bump();
-            let name = self.expect_any_ident()?;
-            let annotation = match name.as_str() {
-                "idempotent" => Annotation::Idempotent,
+            let start = self.bump().span;
+            let (name, _) = self.expect_any_ident()?;
+            let kind = match name.as_str() {
+                "idempotent" => AnnotationKind::Idempotent,
                 "deprecated" => {
                     let reason = if self.eat(&TokenKind::ParenOpen) {
-                        let reason = self.expect_string()?;
+                        let reason = self.expect_string()?.0;
                         self.expect(TokenKind::ParenClose, "`)`")?;
                         Some(reason)
                     } else {
                         None
                     };
-                    Annotation::Deprecated { reason }
+                    AnnotationKind::Deprecated { reason }
                 }
                 "rename_all" => {
                     self.expect(TokenKind::ParenOpen, "`(`")?;
-                    let mut rule = self.expect_any_ident()?;
+                    let mut rule = self.expect_any_ident()?.0;
                     while self.eat(&TokenKind::Minus) {
                         rule.push('-');
-                        rule.push_str(&self.expect_any_ident()?);
+                        rule.push_str(&self.expect_any_ident()?.0);
                     }
                     self.expect(TokenKind::ParenClose, "`)`")?;
-                    let rule =
-                        RenameRule::parse(&rule).ok_or_else(|| Error::at(self.peek().position, format!("unknown rename rule `{rule}`")))?;
-                    Annotation::RenameAll { rule }
+                    match RenameRule::parse(&rule) {
+                        Some(rule) => AnnotationKind::RenameAll { rule },
+                        None => return Err(Report::new(Code::UnknownRenameRule, start).arg("rule", rule)),
+                    }
                 }
                 "retries" => {
                     self.expect(TokenKind::ParenOpen, "`(`")?;
-                    let max_retries = self.expect_u32()?;
+                    let max_retries = self.expect_u32()?.0;
                     self.expect(TokenKind::ParenClose, "`)`")?;
-                    Annotation::Retries { max_retries }
+                    AnnotationKind::Retries { max_retries }
                 }
                 "dedup" => {
                     self.expect(TokenKind::ParenOpen, "`(`")?;
-                    let field = self.expect_any_ident()?;
+                    let field = self.expect_any_ident()?.0;
                     self.expect(TokenKind::ParenClose, "`)`")?;
-                    Annotation::Dedup { field }
+                    AnnotationKind::Dedup { field }
                 }
                 "lease" => {
                     self.expect(TokenKind::ParenOpen, "`(`")?;
                     let lease_ms = self.parse_duration_ms()?;
                     self.expect(TokenKind::ParenClose, "`)`")?;
-                    Annotation::Lease { lease_ms }
+                    AnnotationKind::Lease { lease_ms }
                 }
-                other => {
-                    return self.error(format!("unknown annotation `@{other}`"));
-                }
+                other => return Err(Report::new(Code::UnknownAnnotation, start).arg("name", other.to_owned())),
             };
-            annotations.push(annotation);
+            annotations.push(Annotation { kind, span: Span::new(start.start, self.last.end) });
         }
         Ok(annotations)
     }
 
-    fn parse_dotted_name(&mut self) -> Result<String, Error> {
-        let mut name = self.expect_any_ident()?;
+    fn parse_dotted_name(&mut self) -> Result<(String, Span), Report> {
+        let (mut name, first) = self.expect_any_ident()?;
+        let mut span = first;
         while self.eat(&TokenKind::Dot) {
+            let (segment, segment_span) = self.expect_any_ident()?;
             name.push('.');
-            name.push_str(&self.expect_any_ident()?);
+            name.push_str(&segment);
+            span = span.merge(segment_span);
         }
-        Ok(name)
+        Ok((name, span))
     }
 
-    fn parse_size(&mut self) -> Result<u64, Error> {
-        let position = self.peek().position;
-        let text = self.expect_number()?;
+    fn parse_size(&mut self) -> Result<u64, Report> {
+        let span = self.peek().span;
+        let text = self.expect_number()?.0;
         let (digits, suffix) = split_suffix(&text);
-        let value = digits.parse::<u64>().map_err(|_| Error::at(position, format!("invalid size `{text}`")))?;
+        let value = digits.parse::<u64>().map_err(|_| Report::new(Code::InvalidSize, span).arg("text", text.clone()))?;
         let multiplier = match suffix {
             "" | "B" => 1,
             "Ki" | "KiB" => 1024,
             "Mi" | "MiB" => 1024 * 1024,
             "Gi" | "GiB" => 1024 * 1024 * 1024,
-            _ => return Err(Error::at(position, format!("unknown size unit in `{text}`"))),
+            _ => return Err(Report::new(Code::UnknownSizeUnit, span).arg("text", text.clone())),
         };
-        value.checked_mul(multiplier).ok_or_else(|| Error::at(position, format!("size `{text}` is too large")))
+        value.checked_mul(multiplier).ok_or_else(|| Report::new(Code::SizeTooLarge, span).arg("text", text.clone()))
     }
 
-    fn parse_duration_ms(&mut self) -> Result<u64, Error> {
-        let position = self.peek().position;
-        let text = self.expect_number()?;
+    fn parse_duration_ms(&mut self) -> Result<u64, Report> {
+        let span = self.peek().span;
+        let text = self.expect_number()?.0;
         let (digits, suffix) = split_suffix(&text);
-        let value = digits.parse::<u64>().map_err(|_| Error::at(position, format!("invalid duration `{text}`")))?;
+        let value = digits.parse::<u64>().map_err(|_| Report::new(Code::InvalidDuration, span).arg("text", text.clone()))?;
         let multiplier = match suffix {
             "ms" => 1,
             "s" => 1000,
             "m" => 60 * 1000,
             "h" => 60 * 60 * 1000,
-            _ => {
-                return Err(Error::at(position, format!("unknown duration unit in `{text}`")));
-            }
+            _ => return Err(Report::new(Code::UnknownDurationUnit, span).arg("text", text.clone())),
         };
-        value.checked_mul(multiplier).ok_or_else(|| Error::at(position, format!("duration `{text}` is too large")))
+        value.checked_mul(multiplier).ok_or_else(|| Report::new(Code::DurationTooLarge, span).arg("text", text.clone()))
     }
 
     fn take_doc(&mut self) -> Option<String> {
         let mut lines = Vec::new();
+        let mut span = None;
         while let TokenKind::Doc(line) = self.peek().kind.clone() {
-            self.bump();
+            let token = self.bump();
             lines.push(line);
+            span = Some(span.map_or(token.span, |span: Span| span.merge(token.span)));
         }
+        self.doc_span = span;
         if lines.is_empty() { None } else { Some(lines.join("\n")) }
     }
 
-    fn reject_metadata(&self, member: &str, doc: Option<String>, annotations: &[Annotation]) -> Result<(), Error> {
-        if !annotations.is_empty() {
-            return self.error(format!("annotations are not allowed on `{member}`"));
+    fn reject_metadata(&self, member: &str, doc: Option<Span>, annotations: &[Annotation]) -> Result<(), Report> {
+        let span = annotations.first().map(|annotation| annotation.span).or(doc);
+        match span {
+            Some(span) => Err(Report::new(Code::MetadataNotAllowed, span).arg("member", member.to_owned())),
+            None => Ok(()),
         }
-        if doc.is_some() {
-            return self.error(format!("doc comments are not allowed on `{member}`"));
-        }
-        Ok(())
+    }
+
+    fn span_from(&self, start: Span) -> Span {
+        Span::new(start.start, self.last.end.max(start.end))
     }
 
     fn peek(&self) -> &Token {
@@ -565,6 +643,9 @@ impl Parser {
         let token = self.tokens[self.index].clone();
         if !matches!(token.kind, TokenKind::Eof) {
             self.index += 1;
+        }
+        if token.span.start != token.span.end {
+            self.last = token.span;
         }
         token
     }
@@ -595,71 +676,101 @@ impl Parser {
         }
     }
 
-    fn expect_ident(&mut self, word: &str) -> Result<(), Error> {
-        if self.eat_ident(word) { Ok(()) } else { self.error(format!("expected `{word}`")) }
+    fn expect_ident(&mut self, word: &str) -> Result<(), Report> {
+        if self.eat_ident(word) { Ok(()) } else { Err(self.found(Code::ExpectedKeyword).arg("keyword", word.to_owned())) }
     }
 
-    fn expect_any_ident(&mut self) -> Result<String, Error> {
+    fn expect_any_ident(&mut self) -> Result<(String, Span), Report> {
         match self.peek().kind.clone() {
             TokenKind::Ident(word) => {
-                self.bump();
-                Ok(word)
+                let span = self.bump().span;
+                Ok((word, span))
             }
-            _ => self.error("expected an identifier"),
+            _ => Err(self.found(Code::ExpectedIdentifier)),
         }
     }
 
-    fn expect_string(&mut self) -> Result<String, Error> {
+    fn expect_string(&mut self) -> Result<(String, Span), Report> {
         match self.peek().kind.clone() {
             TokenKind::Str(text) => {
-                self.bump();
-                Ok(text)
+                let span = self.bump().span;
+                Ok((text, span))
             }
-            _ => self.error("expected a string literal"),
+            _ => Err(self.found(Code::ExpectedString)),
         }
     }
 
-    fn expect_number(&mut self) -> Result<String, Error> {
+    fn expect_number(&mut self) -> Result<(String, Span), Report> {
         match self.peek().kind.clone() {
             TokenKind::Number(text) => {
-                self.bump();
-                Ok(text)
+                let span = self.bump().span;
+                Ok((text, span))
             }
-            _ => self.error("expected a number"),
+            _ => Err(self.found(Code::ExpectedNumber)),
         }
     }
 
-    fn expect_u16(&mut self) -> Result<u16, Error> {
-        let position = self.peek().position;
-        let text = self.expect_number()?;
-        if !text.bytes().all(|byte| byte.is_ascii_digit()) {
-            return Err(Error::at(position, format!("expected an integer, found `{text}`")));
-        }
-        text.parse::<u16>().map_err(|_| Error::at(position, format!("`{text}` does not fit in u16")))
+    fn expect_u16(&mut self) -> Result<(u16, Span), Report> {
+        let (text, span) = self.expect_number()?;
+        let digits = self.digits(&text, span)?;
+        let value = digits.parse::<u16>().map_err(|_| Report::new(Code::NumberRange, span).arg("text", text.clone()).arg("kind", "u16"))?;
+        Ok((value, span))
     }
 
-    fn expect_u32(&mut self) -> Result<u32, Error> {
-        let position = self.peek().position;
-        let text = self.expect_number()?;
-        if !text.bytes().all(|byte| byte.is_ascii_digit()) {
-            return Err(Error::at(position, format!("expected an integer, found `{text}`")));
-        }
-        text.parse::<u32>().map_err(|_| Error::at(position, format!("`{text}` does not fit in u32")))
+    fn expect_u32(&mut self) -> Result<(u32, Span), Report> {
+        let (text, span) = self.expect_number()?;
+        let digits = self.digits(&text, span)?;
+        let value = digits.parse::<u32>().map_err(|_| Report::new(Code::NumberRange, span).arg("text", text.clone()).arg("kind", "u32"))?;
+        Ok((value, span))
     }
 
-    fn expect(&mut self, kind: TokenKind, expected: &str) -> Result<(), Error> {
-        if self.eat(&kind) { Ok(()) } else { self.error(format!("expected {expected}")) }
-    }
-
-    fn error<T>(&self, message: impl Into<String>) -> Result<T, Error> {
-        let token = self.peek();
-        let message = message.into();
-        let diagnostic = if matches!(token.kind, TokenKind::Eof) {
-            Diagnostic::new(Some(token.position), format!("{message}, found end of file"))
+    fn digits<'text>(&self, text: &'text str, span: Span) -> Result<&'text str, Report> {
+        if text.bytes().all(|byte| byte.is_ascii_digit()) {
+            Ok(text)
         } else {
-            Diagnostic::new(Some(token.position), message)
+            Err(Report::new(Code::ExpectedInteger, span).arg("text", text.to_owned()))
+        }
+    }
+
+    fn expect(&mut self, kind: TokenKind, expected: &str) -> Result<(), Report> {
+        if self.eat(&kind) { Ok(()) } else { Err(self.found(Code::ExpectedToken).arg("token", expected.to_owned())) }
+    }
+
+    fn found(&self, code: Code) -> Report {
+        let token = self.peek();
+        let span = if token.span.start == token.span.end && token.span.start > 0 {
+            Span::new(token.span.start - 1, token.span.start)
+        } else {
+            token.span
         };
-        Err(Error::many(vec![diagnostic]))
+        Report::new(code, span).arg("found", describe(&token.kind))
+    }
+}
+
+fn describe(kind: &TokenKind) -> String {
+    match kind {
+        TokenKind::Ident(word) => format!("`{word}`"),
+        TokenKind::Number(text) => format!("`{text}`"),
+        TokenKind::Str(_) => "a string literal".to_owned(),
+        TokenKind::Doc(_) => "a doc comment".to_owned(),
+        TokenKind::BraceOpen => "`{`".to_owned(),
+        TokenKind::BraceClose => "`}`".to_owned(),
+        TokenKind::ParenOpen => "`(`".to_owned(),
+        TokenKind::ParenClose => "`)`".to_owned(),
+        TokenKind::BracketOpen => "`[`".to_owned(),
+        TokenKind::BracketClose => "`]`".to_owned(),
+        TokenKind::AngleOpen => "`<`".to_owned(),
+        TokenKind::AngleClose => "`>`".to_owned(),
+        TokenKind::Comma => "`,`".to_owned(),
+        TokenKind::Semicolon => "`;`".to_owned(),
+        TokenKind::Colon => "`:`".to_owned(),
+        TokenKind::Equals => "`=`".to_owned(),
+        TokenKind::Question => "`?`".to_owned(),
+        TokenKind::At => "`@`".to_owned(),
+        TokenKind::Dot => "`.`".to_owned(),
+        TokenKind::Minus => "`-`".to_owned(),
+        TokenKind::Arrow => "`->`".to_owned(),
+        TokenKind::Eof => "end of file".to_owned(),
     }
 }
 

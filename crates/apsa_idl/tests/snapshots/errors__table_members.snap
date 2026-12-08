@@ -2,13 +2,66 @@
 source: crates/apsa_idl/tests/errors.rs
 expression: "render(include_str!(\"fixtures/invalid/table_members.apsa\"))"
 ---
-line 3, column 7: table `Post`: primary key `missing` is not a field
-line 7, column 13: table `Post`: reference uses unknown field `author`
-line 7, column 13: table `Post`: reference target `Ghost` is not a table
-line 8, column 13: table `Post`: duplicate reference for field `author`
-line 8, column 13: table `Post`: reference uses unknown field `author`
-line 8, column 13: table `Post`: reference target `Post(missing)` has no field `missing`
-line 10, column 9: table `Post`: duplicate index `by_tags`
-line 11, column 10: table `Post`: bucket `body` uses unknown key field `missing`
-line 11, column 10: table `Post`: bucket `body` has zero max size
-line 12, column 10: table `Post`: duplicate bucket `body`
+table `Post`: primary key `missing` is not a field of this table.
+  at 3:15
+  2 | 
+> 3 | table Post pk=missing {
+    |               ^^^^^^^
+  4 |   1: id: uuid;
+table `Post`: reference uses unknown field `author`.
+  at 7:13
+  6 | 
+> 7 |   reference author to Ghost(id);
+    |             ^^^^^^
+  8 |   reference author to Post(missing) cascade;
+table `Post`: reference target `Ghost` is not a table.
+  at 7:23
+  6 | 
+> 7 |   reference author to Ghost(id);
+    |                       ^^^^^
+  8 |   reference author to Post(missing) cascade;
+table `Post`: field `author` has more than one reference.
+  at 8:13
+  7 |   reference author to Ghost(id);
+> 8 |   reference author to Post(missing) cascade;
+    |             ^^^^^^
+  9 |   index by_tags (tags[], id) unique;
+  note: first reference here (7:13)
+table `Post`: reference uses unknown field `author`.
+  at 8:13
+  7 |   reference author to Ghost(id);
+> 8 |   reference author to Post(missing) cascade;
+    |             ^^^^^^
+  9 |   index by_tags (tags[], id) unique;
+table `Post`: table `Post` has no field `missing` to reference.
+  at 8:28
+  7 |   reference author to Ghost(id);
+> 8 |   reference author to Post(missing) cascade;
+    |                            ^^^^^^^
+  9 |   index by_tags (tags[], id) unique;
+table `Post`: index `by_tags` is declared more than once.
+  at 10:9
+   9 |   index by_tags (tags[], id) unique;
+> 10 |   index by_tags (tags[]) unique;
+     |         ^^^^^^^
+  11 |   bucket body key=missing max=0;
+  note: first declared here (9:9)
+table `Post`: bucket `body` uses unknown field `missing` as key.
+  at 11:19
+  10 |   index by_tags (tags[]) unique;
+> 11 |   bucket body key=missing max=0;
+     |                   ^^^^^^^
+  12 |   bucket body key=id;
+table `Post`: bucket `body` has `max=0`.
+  at 11:31
+  10 |   index by_tags (tags[]) unique;
+> 11 |   bucket body key=missing max=0;
+     |                               ^
+  12 |   bucket body key=id;
+table `Post`: bucket `body` is declared more than once.
+  at 12:10
+  11 |   bucket body key=missing max=0;
+> 12 |   bucket body key=id;
+     |          ^^^^
+  13 | }
+  note: first declared here (11:10)

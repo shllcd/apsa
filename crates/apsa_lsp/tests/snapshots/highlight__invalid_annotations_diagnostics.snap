@@ -2,10 +2,10 @@
 source: crates/apsa_lsp/tests/highlight.rs
 expression: rendered
 ---
-4:2:1 enum `State`: duplicate variant `Draft`
-5:2:1 enum `State`: variant `Huge` value 300 does not fit the backing type
-11:5:1 table `T` field `note`: annotation `@idempotent` is not allowed on a field
-16:6:1 service `S` method `Do`: annotation `@retries` is not allowed on an rpc method
-17:6:1 service `S` method `Bad`: throws type `T` is not a union
-22:6:1 queue `Q` job `Go`: lease must be positive
-22:6:1 queue `Q` job `Go`: dedup field `missing` is not a field
+DUPLICATE_ENUM_VARIANT 4:2-4:7 enum `State`: variant `Draft` is declared more than once.
+ENUM_VALUE_BACKING 5:9-5:12 enum `State`: variant `Huge` value 300 does not fit backing type `u8`.
+ANNOTATION_NOT_ALLOWED 10:2-10:13 table `T` field `note`: annotation `@idempotent` is not allowed on a field.
+ANNOTATION_NOT_ALLOWED 15:2-15:13 service `S` method `Do`: annotation `@retries` is not allowed on an rpc method.
+THROWS_NOT_UNION 17:29-17:30 service `S` method `Bad`: `throws T` is not a union.
+LEASE_ZERO 21:2-21:12 queue `Q` job `Go`: `@lease` must be positive.
+DEDUP_UNKNOWN_FIELD 21:13-21:28 queue `Q` job `Go`: `@dedup(missing)` names no field of this job.

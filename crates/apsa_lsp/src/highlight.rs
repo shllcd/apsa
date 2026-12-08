@@ -105,10 +105,11 @@ pub fn highlight(source: &str) -> Vec<Highlight> {
         let Some(kind) = kind else {
             continue;
         };
-        if token.length == 0 {
+        let length = token.span.end.saturating_sub(token.span.start);
+        if length == 0 {
             continue;
         }
-        let (line, column, length) = locate(source, &line_starts, token.offset, token.length);
+        let (line, column, length) = locate(source, &line_starts, token.span.start, length);
         if length > 0 {
             highlights.push(Highlight { line, column, length, kind });
         }

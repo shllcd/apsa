@@ -2,5 +2,17 @@
 source: crates/apsa_idl/tests/errors.rs
 expression: "render(include_str!(\"fixtures/invalid/duplicate_field_id.apsa\"))"
 ---
-line 3, column 7: table `User`: duplicate reserved id 3
-line 6, column 6: table `User`: duplicate field id 2
+table `User`: field id 2 is used more than once.
+  at 6:3
+  5 |   2: name: string;
+> 6 |   2: email: string;
+    |   ^
+  7 |   reserved 3, 3;
+  note: first used here (5:3)
+table `User`: reserved id 3 is listed more than once.
+  at 7:15
+  6 |   2: email: string;
+> 7 |   reserved 3, 3;
+    |               ^
+  8 | }
+  note: first listed here (7:12)

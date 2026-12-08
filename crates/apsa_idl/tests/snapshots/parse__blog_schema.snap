@@ -4,6 +4,10 @@ expression: "format!(\"{schema:#?}\")"
 ---
 Schema {
     namespace: "blog",
+    namespace_span: Span {
+        start: 10,
+        end: 14,
+    },
     imports: [],
     items: [
         Enum(
@@ -16,9 +20,17 @@ Schema {
                         value: 0,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 4,
-                            column: 3,
+                        span: Span {
+                            start: 41,
+                            end: 50,
+                        },
+                        name_span: Span {
+                            start: 41,
+                            end: 46,
+                        },
+                        value_span: Span {
+                            start: 49,
+                            end: 50,
                         },
                     },
                     EnumVariant {
@@ -26,9 +38,17 @@ Schema {
                         value: 1,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 5,
-                            column: 3,
+                        span: Span {
+                            start: 54,
+                            end: 67,
+                        },
+                        name_span: Span {
+                            start: 54,
+                            end: 63,
+                        },
+                        value_span: Span {
+                            start: 66,
+                            end: 67,
                         },
                     },
                     EnumVariant {
@@ -36,17 +56,33 @@ Schema {
                         value: 2,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 6,
-                            column: 3,
+                        span: Span {
+                            start: 71,
+                            end: 83,
+                        },
+                        name_span: Span {
+                            start: 71,
+                            end: 79,
+                        },
+                        value_span: Span {
+                            start: 82,
+                            end: 83,
                         },
                     },
                 ],
                 annotations: [],
                 doc: None,
-                position: Position {
-                    line: 3,
-                    column: 6,
+                span: Span {
+                    start: 17,
+                    end: 86,
+                },
+                keyword_span: Span {
+                    start: 17,
+                    end: 21,
+                },
+                name_span: Span {
+                    start: 22,
+                    end: 31,
                 },
             },
         ),
@@ -62,10 +98,23 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 10,
-                            column: 6,
+                        span: Span {
+                            start: 110,
+                            end: 122,
                         },
+                        id_span: Span {
+                            start: 110,
+                            end: 111,
+                        },
+                        name_span: Span {
+                            start: 113,
+                            end: 115,
+                        },
+                        ty_span: Span {
+                            start: 117,
+                            end: 121,
+                        },
+                        default_span: None,
                     },
                     Field {
                         id: 2,
@@ -74,14 +123,31 @@ Schema {
                             max: Some(
                                 320,
                             ),
+                            span: Span {
+                                start: 135,
+                                end: 147,
+                            },
                         },
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 11,
-                            column: 6,
+                        span: Span {
+                            start: 125,
+                            end: 148,
                         },
+                        id_span: Span {
+                            start: 125,
+                            end: 126,
+                        },
+                        name_span: Span {
+                            start: 128,
+                            end: 133,
+                        },
+                        ty_span: Span {
+                            start: 135,
+                            end: 147,
+                        },
+                        default_span: None,
                     },
                     Field {
                         id: 3,
@@ -90,10 +156,23 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 12,
-                            column: 6,
+                        span: Span {
+                            start: 151,
+                            end: 168,
                         },
+                        id_span: Span {
+                            start: 151,
+                            end: 152,
+                        },
+                        name_span: Span {
+                            start: 154,
+                            end: 161,
+                        },
+                        ty_span: Span {
+                            start: 163,
+                            end: 167,
+                        },
+                        default_span: None,
                     },
                 ],
                 reserved: [],
@@ -102,9 +181,21 @@ Schema {
                 buckets: [],
                 annotations: [],
                 doc: None,
-                position: Position {
-                    line: 9,
-                    column: 7,
+                span: Span {
+                    start: 88,
+                    end: 170,
+                },
+                keyword_span: Span {
+                    start: 88,
+                    end: 93,
+                },
+                name_span: Span {
+                    start: 94,
+                    end: 99,
+                },
+                primary_key_span: Span {
+                    start: 103,
+                    end: 105,
                 },
             },
         ),
@@ -120,10 +211,23 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 16,
-                            column: 6,
+                        span: Span {
+                            start: 194,
+                            end: 206,
                         },
+                        id_span: Span {
+                            start: 194,
+                            end: 195,
+                        },
+                        name_span: Span {
+                            start: 197,
+                            end: 199,
+                        },
+                        ty_span: Span {
+                            start: 201,
+                            end: 205,
+                        },
+                        default_span: None,
                     },
                     Field {
                         id: 2,
@@ -132,10 +236,23 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 17,
-                            column: 6,
+                        span: Span {
+                            start: 209,
+                            end: 225,
                         },
+                        id_span: Span {
+                            start: 209,
+                            end: 210,
+                        },
+                        name_span: Span {
+                            start: 212,
+                            end: 218,
+                        },
+                        ty_span: Span {
+                            start: 220,
+                            end: 224,
+                        },
+                        default_span: None,
                     },
                     Field {
                         id: 3,
@@ -144,14 +261,31 @@ Schema {
                             max: Some(
                                 96,
                             ),
+                            span: Span {
+                                start: 237,
+                                end: 248,
+                            },
                         },
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 18,
-                            column: 6,
+                        span: Span {
+                            start: 228,
+                            end: 249,
                         },
+                        id_span: Span {
+                            start: 228,
+                            end: 229,
+                        },
+                        name_span: Span {
+                            start: 231,
+                            end: 235,
+                        },
+                        ty_span: Span {
+                            start: 237,
+                            end: 248,
+                        },
+                        default_span: None,
                     },
                     Field {
                         id: 4,
@@ -160,14 +294,31 @@ Schema {
                             max: Some(
                                 200,
                             ),
+                            span: Span {
+                                start: 262,
+                                end: 274,
+                            },
                         },
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 19,
-                            column: 6,
+                        span: Span {
+                            start: 252,
+                            end: 275,
                         },
+                        id_span: Span {
+                            start: 252,
+                            end: 253,
+                        },
+                        name_span: Span {
+                            start: 255,
+                            end: 260,
+                        },
+                        ty_span: Span {
+                            start: 262,
+                            end: 274,
+                        },
+                        default_span: None,
                     },
                     Field {
                         id: 5,
@@ -175,6 +326,10 @@ Schema {
                         ty: Named {
                             name: "PostState",
                             args: [],
+                            span: Span {
+                                start: 288,
+                                end: 297,
+                            },
                         },
                         default: Some(
                             Enum(
@@ -183,10 +338,28 @@ Schema {
                         ),
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 20,
-                            column: 6,
+                        span: Span {
+                            start: 278,
+                            end: 316,
                         },
+                        id_span: Span {
+                            start: 278,
+                            end: 279,
+                        },
+                        name_span: Span {
+                            start: 281,
+                            end: 286,
+                        },
+                        ty_span: Span {
+                            start: 288,
+                            end: 297,
+                        },
+                        default_span: Some(
+                            Span {
+                                start: 300,
+                                end: 315,
+                            },
+                        ),
                     },
                     Field {
                         id: 6,
@@ -195,10 +368,23 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 21,
-                            column: 6,
+                        span: Span {
+                            start: 319,
+                            end: 336,
                         },
+                        id_span: Span {
+                            start: 319,
+                            end: 320,
+                        },
+                        name_span: Span {
+                            start: 322,
+                            end: 329,
+                        },
+                        ty_span: Span {
+                            start: 331,
+                            end: 335,
+                        },
+                        default_span: None,
                     },
                     Field {
                         id: 7,
@@ -207,24 +393,54 @@ Schema {
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 22,
-                            column: 6,
+                        span: Span {
+                            start: 339,
+                            end: 356,
                         },
+                        id_span: Span {
+                            start: 339,
+                            end: 340,
+                        },
+                        name_span: Span {
+                            start: 342,
+                            end: 349,
+                        },
+                        ty_span: Span {
+                            start: 351,
+                            end: 355,
+                        },
+                        default_span: None,
                     },
                     Field {
                         id: 8,
                         name: "cover",
-                        ty: Optional(
-                            Bytes,
-                        ),
+                        ty: Optional {
+                            inner: Bytes,
+                            span: Span {
+                                start: 369,
+                                end: 375,
+                            },
+                        },
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 23,
-                            column: 6,
+                        span: Span {
+                            start: 359,
+                            end: 376,
                         },
+                        id_span: Span {
+                            start: 359,
+                            end: 360,
+                        },
+                        name_span: Span {
+                            start: 362,
+                            end: 367,
+                        },
+                        ty_span: Span {
+                            start: 369,
+                            end: 375,
+                        },
+                        default_span: None,
                     },
                     Field {
                         id: 9,
@@ -234,22 +450,49 @@ Schema {
                                 max: Some(
                                     32,
                                 ),
+                                span: Span {
+                                    start: 392,
+                                    end: 403,
+                                },
                             },
                             max: Some(
                                 16,
                             ),
+                            span: Span {
+                                start: 388,
+                                end: 412,
+                            },
                         },
                         default: None,
                         annotations: [],
                         doc: None,
-                        position: Position {
-                            line: 24,
-                            column: 6,
+                        span: Span {
+                            start: 379,
+                            end: 413,
                         },
+                        id_span: Span {
+                            start: 379,
+                            end: 380,
+                        },
+                        name_span: Span {
+                            start: 382,
+                            end: 386,
+                        },
+                        ty_span: Span {
+                            start: 388,
+                            end: 412,
+                        },
+                        default_span: None,
                     },
                 ],
                 reserved: [
-                    10,
+                    ReservedId {
+                        value: 10,
+                        span: Span {
+                            start: 425,
+                            end: 427,
+                        },
+                    },
                 ],
                 references: [
                     Reference {
@@ -257,9 +500,21 @@ Schema {
                         table: "users",
                         key: "id",
                         is_cascade: true,
-                        position: Position {
-                            line: 27,
-                            column: 13,
+                        span: Span {
+                            start: 432,
+                            end: 470,
+                        },
+                        field_span: Span {
+                            start: 442,
+                            end: 448,
+                        },
+                        table_span: Span {
+                            start: 452,
+                            end: 457,
+                        },
+                        key_span: Span {
+                            start: 458,
+                            end: 460,
                         },
                     },
                 ],
@@ -270,12 +525,20 @@ Schema {
                             IndexKey {
                                 field: "slug",
                                 is_multi: false,
+                                span: Span {
+                                    start: 488,
+                                    end: 492,
+                                },
                             },
                         ],
                         is_unique: true,
-                        position: Position {
-                            line: 28,
-                            column: 9,
+                        span: Span {
+                            start: 473,
+                            end: 501,
+                        },
+                        name_span: Span {
+                            start: 479,
+                            end: 486,
                         },
                     },
                     Index {
@@ -284,16 +547,28 @@ Schema {
                             IndexKey {
                                 field: "author",
                                 is_multi: false,
+                                span: Span {
+                                    start: 521,
+                                    end: 527,
+                                },
                             },
                             IndexKey {
                                 field: "created",
                                 is_multi: false,
+                                span: Span {
+                                    start: 529,
+                                    end: 536,
+                                },
                             },
                         ],
                         is_unique: false,
-                        position: Position {
-                            line: 29,
-                            column: 9,
+                        span: Span {
+                            start: 504,
+                            end: 538,
+                        },
+                        name_span: Span {
+                            start: 510,
+                            end: 519,
                         },
                     },
                     Index {
@@ -302,16 +577,28 @@ Schema {
                             IndexKey {
                                 field: "state",
                                 is_multi: false,
+                                span: Span {
+                                    start: 556,
+                                    end: 561,
+                                },
                             },
                             IndexKey {
                                 field: "changed",
                                 is_multi: false,
+                                span: Span {
+                                    start: 563,
+                                    end: 570,
+                                },
                             },
                         ],
                         is_unique: false,
-                        position: Position {
-                            line: 30,
-                            column: 9,
+                        span: Span {
+                            start: 541,
+                            end: 572,
+                        },
+                        name_span: Span {
+                            start: 547,
+                            end: 554,
                         },
                     },
                     Index {
@@ -320,16 +607,28 @@ Schema {
                             IndexKey {
                                 field: "tags",
                                 is_multi: true,
+                                span: Span {
+                                    start: 589,
+                                    end: 595,
+                                },
                             },
                             IndexKey {
                                 field: "changed",
                                 is_multi: false,
+                                span: Span {
+                                    start: 597,
+                                    end: 604,
+                                },
                             },
                         ],
                         is_unique: false,
-                        position: Position {
-                            line: 31,
-                            column: 9,
+                        span: Span {
+                            start: 575,
+                            end: 606,
+                        },
+                        name_span: Span {
+                            start: 581,
+                            end: 587,
                         },
                     },
                 ],
@@ -340,10 +639,24 @@ Schema {
                         max_bytes: Some(
                             4194304,
                         ),
-                        position: Position {
-                            line: 32,
-                            column: 10,
+                        span: Span {
+                            start: 609,
+                            end: 637,
                         },
+                        name_span: Span {
+                            start: 616,
+                            end: 620,
+                        },
+                        key_span: Span {
+                            start: 625,
+                            end: 627,
+                        },
+                        max_span: Some(
+                            Span {
+                                start: 632,
+                                end: 636,
+                            },
+                        ),
                     },
                     Bucket {
                         name: "preview",
@@ -351,17 +664,43 @@ Schema {
                         max_bytes: Some(
                             524288,
                         ),
-                        position: Position {
-                            line: 33,
-                            column: 10,
+                        span: Span {
+                            start: 640,
+                            end: 673,
                         },
+                        name_span: Span {
+                            start: 647,
+                            end: 654,
+                        },
+                        key_span: Span {
+                            start: 659,
+                            end: 661,
+                        },
+                        max_span: Some(
+                            Span {
+                                start: 666,
+                                end: 672,
+                            },
+                        ),
                     },
                 ],
                 annotations: [],
                 doc: None,
-                position: Position {
-                    line: 15,
-                    column: 7,
+                span: Span {
+                    start: 172,
+                    end: 675,
+                },
+                keyword_span: Span {
+                    start: 172,
+                    end: 177,
+                },
+                name_span: Span {
+                    start: 178,
+                    end: 183,
+                },
+                primary_key_span: Span {
+                    start: 187,
+                    end: 189,
                 },
             },
         ),
@@ -380,38 +719,88 @@ Schema {
                                 default: None,
                                 annotations: [],
                                 doc: None,
-                                position: Position {
-                                    line: 39,
-                                    column: 8,
+                                span: Span {
+                                    start: 747,
+                                    end: 764,
                                 },
+                                id_span: Span {
+                                    start: 747,
+                                    end: 748,
+                                },
+                                name_span: Span {
+                                    start: 750,
+                                    end: 757,
+                                },
+                                ty_span: Span {
+                                    start: 759,
+                                    end: 763,
+                                },
+                                default_span: None,
                             },
                             Field {
                                 id: 2,
                                 name: "email",
                                 ty: Str {
                                     max: None,
+                                    span: Span {
+                                        start: 779,
+                                        end: 782,
+                                    },
                                 },
                                 default: None,
                                 annotations: [],
                                 doc: None,
-                                position: Position {
-                                    line: 40,
-                                    column: 8,
+                                span: Span {
+                                    start: 769,
+                                    end: 783,
                                 },
+                                id_span: Span {
+                                    start: 769,
+                                    end: 770,
+                                },
+                                name_span: Span {
+                                    start: 772,
+                                    end: 777,
+                                },
+                                ty_span: Span {
+                                    start: 779,
+                                    end: 782,
+                                },
+                                default_span: None,
                             },
                         ],
                         annotations: [
-                            Retries {
-                                max_retries: 5,
+                            Annotation {
+                                kind: Retries {
+                                    max_retries: 5,
+                                },
+                                span: Span {
+                                    start: 692,
+                                    end: 703,
+                                },
                             },
-                            Dedup {
-                                field: "user_id",
+                            Annotation {
+                                kind: Dedup {
+                                    field: "user_id",
+                                },
+                                span: Span {
+                                    start: 704,
+                                    end: 719,
+                                },
                             },
                         ],
                         doc: None,
-                        position: Position {
-                            line: 38,
-                            column: 7,
+                        span: Span {
+                            start: 726,
+                            end: 788,
+                        },
+                        name_span: Span {
+                            start: 726,
+                            end: 737,
+                        },
+                        ordinal_span: Span {
+                            start: 739,
+                            end: 740,
                         },
                     },
                     Job {
@@ -425,10 +814,23 @@ Schema {
                                 default: None,
                                 annotations: [],
                                 doc: None,
-                                position: Position {
-                                    line: 45,
-                                    column: 8,
+                                span: Span {
+                                    start: 848,
+                                    end: 865,
                                 },
+                                id_span: Span {
+                                    start: 848,
+                                    end: 849,
+                                },
+                                name_span: Span {
+                                    start: 851,
+                                    end: 858,
+                                },
+                                ty_span: Span {
+                                    start: 860,
+                                    end: 864,
+                                },
+                                default_span: None,
                             },
                             Field {
                                 id: 2,
@@ -437,38 +839,75 @@ Schema {
                                 default: None,
                                 annotations: [],
                                 doc: None,
-                                position: Position {
-                                    line: 46,
-                                    column: 8,
+                                span: Span {
+                                    start: 870,
+                                    end: 884,
                                 },
+                                id_span: Span {
+                                    start: 870,
+                                    end: 871,
+                                },
+                                name_span: Span {
+                                    start: 873,
+                                    end: 878,
+                                },
+                                ty_span: Span {
+                                    start: 880,
+                                    end: 883,
+                                },
+                                default_span: None,
                             },
                         ],
                         annotations: [
-                            Lease {
-                                lease_ms: 300000,
+                            Annotation {
+                                kind: Lease {
+                                    lease_ms: 300000,
+                                },
+                                span: Span {
+                                    start: 792,
+                                    end: 802,
+                                },
                             },
-                            Dedup {
-                                field: "post_id",
+                            Annotation {
+                                kind: Dedup {
+                                    field: "post_id",
+                                },
+                                span: Span {
+                                    start: 803,
+                                    end: 818,
+                                },
                             },
                         ],
                         doc: None,
-                        position: Position {
-                            line: 44,
-                            column: 7,
+                        span: Span {
+                            start: 825,
+                            end: 889,
+                        },
+                        name_span: Span {
+                            start: 825,
+                            end: 838,
+                        },
+                        ordinal_span: Span {
+                            start: 840,
+                            end: 841,
                         },
                     },
                 ],
                 annotations: [],
                 doc: None,
-                position: Position {
-                    line: 36,
-                    column: 7,
+                span: Span {
+                    start: 677,
+                    end: 891,
+                },
+                keyword_span: Span {
+                    start: 677,
+                    end: 682,
+                },
+                name_span: Span {
+                    start: 683,
+                    end: 687,
                 },
             },
         ),
     ],
-    position: Position {
-        line: 1,
-        column: 11,
-    },
 }

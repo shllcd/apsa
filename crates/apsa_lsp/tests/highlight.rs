@@ -29,10 +29,23 @@ fn blog_highlights() {
 #[test]
 fn invalid_annotations_diagnostics() {
     let source = include_str!("../../apsa_idl/tests/fixtures/invalid/annotations.apsa");
-    let diagnostics = diagnostics(source);
+    let diagnostics = diagnostics(source, "annotations.apsa");
     let rendered = diagnostics
         .iter()
-        .map(|diagnostic| format!("{}:{}:{} {}", diagnostic.line, diagnostic.column, diagnostic.length, diagnostic.message))
+        .map(|diagnostic| {
+            let code = match &diagnostic.code {
+                Some(lsp_types::NumberOrString::String(code)) => code.as_str(),
+                _ => "",
+            };
+            format!(
+                "{code} {}:{}-{}:{} {}",
+                diagnostic.range.start.line,
+                diagnostic.range.start.character,
+                diagnostic.range.end.line,
+                diagnostic.range.end.character,
+                diagnostic.message
+            )
+        })
         .collect::<Vec<_>>()
         .join("\n");
     insta::assert_snapshot!(rendered);
@@ -41,5 +54,5 @@ fn invalid_annotations_diagnostics() {
 #[test]
 fn valid_schema_has_no_diagnostics() {
     let source = include_str!("../../apsa_idl/tests/fixtures/notes.apsa");
-    assert!(diagnostics(source).is_empty());
+    assert!(diagnostics(source, "notes.apsa").is_empty());
 }

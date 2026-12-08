@@ -1,11 +1,10 @@
-use crate::diagnostic::{Error, Position};
+use crate::diagnostic::catalog::Code;
+use crate::diagnostic::{Error, Report, Span};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Token {
     pub kind: TokenKind,
-    pub position: Position,
-    pub offset: usize,
-    pub length: usize,
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,22 +34,22 @@ pub enum TokenKind {
 }
 
 pub fn lex(source: &str) -> Result<Vec<Token>, Error> {
-    let mut lexer = Lexer { chars: source.char_indices().peekable(), line: 1, column: 1, offset: 0 };
-    lexer.run()
+    run(source).map_err(|report| Error::one(report, source))
+}
+
+pub(crate) fn run(source: &str) -> Result<Vec<Token>, Report> {
+    Lexer { chars: source.char_indices().peekable(), offset: 0 }.run(source.len())
 }
 
 struct Lexer<'a> {
     chars: std::iter::Peekable<std::str::CharIndices<'a>>,
-    line: u32,
-    column: u32,
     offset: usize,
 }
 
 impl Lexer<'_> {
-    fn run(&mut self) -> Result<Vec<Token>, Error> {
+    fn run(&mut self, end: usize) -> Result<Vec<Token>, Report> {
         let mut tokens = Vec::new();
         loop {
-            let position = self.position();
             let start = self.offset;
             let Some(character) = self.bump() else {
                 break;
@@ -66,72 +65,63 @@ impl Lexer<'_> {
                         }
                         let text = self.take_until_newline();
                         if is_doc {
-                            tokens.push(Token {
-                                kind: TokenKind::Doc(trim_doc(&text)),
-                                position,
-                                offset: start,
-                                length: self.offset - start,
-                            });
+                            tokens.push(self.token(TokenKind::Doc(trim_doc(&text)), start));
                         }
                     }
                     Some('*') => {
                         self.bump();
-                        self.skip_block_comment(position)?;
+                        self.skip_block_comment(start)?;
                     }
-                    _ => {
-                        return Err(Error::at(position, "expected `//` or `/*` after `/`"));
-                    }
+                    _ => return Err(Report::new(Code::StraySlash, Span::new(start, self.offset))),
                 },
-                '{' => tokens.push(self.token(TokenKind::BraceOpen, position, start)),
-                '}' => tokens.push(self.token(TokenKind::BraceClose, position, start)),
-                '(' => tokens.push(self.token(TokenKind::ParenOpen, position, start)),
-                ')' => tokens.push(self.token(TokenKind::ParenClose, position, start)),
-                '[' => tokens.push(self.token(TokenKind::BracketOpen, position, start)),
-                ']' => tokens.push(self.token(TokenKind::BracketClose, position, start)),
-                '<' => tokens.push(self.token(TokenKind::AngleOpen, position, start)),
-                '>' => tokens.push(self.token(TokenKind::AngleClose, position, start)),
-                ',' => tokens.push(self.token(TokenKind::Comma, position, start)),
-                ';' => tokens.push(self.token(TokenKind::Semicolon, position, start)),
-                ':' => tokens.push(self.token(TokenKind::Colon, position, start)),
-                '=' => tokens.push(self.token(TokenKind::Equals, position, start)),
-                '?' => tokens.push(self.token(TokenKind::Question, position, start)),
-                '@' => tokens.push(self.token(TokenKind::At, position, start)),
-                '.' => tokens.push(self.token(TokenKind::Dot, position, start)),
+                '{' => tokens.push(self.token(TokenKind::BraceOpen, start)),
+                '}' => tokens.push(self.token(TokenKind::BraceClose, start)),
+                '(' => tokens.push(self.token(TokenKind::ParenOpen, start)),
+                ')' => tokens.push(self.token(TokenKind::ParenClose, start)),
+                '[' => tokens.push(self.token(TokenKind::BracketOpen, start)),
+                ']' => tokens.push(self.token(TokenKind::BracketClose, start)),
+                '<' => tokens.push(self.token(TokenKind::AngleOpen, start)),
+                '>' => tokens.push(self.token(TokenKind::AngleClose, start)),
+                ',' => tokens.push(self.token(TokenKind::Comma, start)),
+                ';' => tokens.push(self.token(TokenKind::Semicolon, start)),
+                ':' => tokens.push(self.token(TokenKind::Colon, start)),
+                '=' => tokens.push(self.token(TokenKind::Equals, start)),
+                '?' => tokens.push(self.token(TokenKind::Question, start)),
+                '@' => tokens.push(self.token(TokenKind::At, start)),
+                '.' => tokens.push(self.token(TokenKind::Dot, start)),
                 '-' => {
                     if self.peek_char() == Some('>') {
                         self.bump();
-                        tokens.push(self.token(TokenKind::Arrow, position, start));
+                        tokens.push(self.token(TokenKind::Arrow, start));
                     } else {
-                        tokens.push(self.token(TokenKind::Minus, position, start));
+                        tokens.push(self.token(TokenKind::Minus, start));
                     }
                 }
                 '"' => {
-                    let text = self.take_string(position)?;
-                    tokens.push(Token { kind: TokenKind::Str(text), position, offset: start, length: self.offset - start });
+                    let text = self.take_string(start)?;
+                    tokens.push(self.token(TokenKind::Str(text), start));
                 }
                 character if character.is_ascii_digit() => {
                     let text = self.take_number(character);
-                    tokens.push(Token { kind: TokenKind::Number(text), position, offset: start, length: self.offset - start });
+                    tokens.push(self.token(TokenKind::Number(text), start));
                 }
                 character if is_ident_start(character) => {
                     let text = self.take_ident(character);
-                    tokens.push(Token { kind: TokenKind::Ident(text), position, offset: start, length: self.offset - start });
+                    tokens.push(self.token(TokenKind::Ident(text), start));
                 }
                 character => {
-                    return Err(Error::at(position, format!("unexpected character `{character}`")));
+                    return Err(
+                        Report::new(Code::UnexpectedCharacter, Span::new(start, self.offset)).arg("character", character.to_string())
+                    );
                 }
             }
         }
-        tokens.push(Token { kind: TokenKind::Eof, position: self.position(), offset: self.offset, length: 0 });
+        tokens.push(Token { kind: TokenKind::Eof, span: Span::new(end, end) });
         Ok(tokens)
     }
 
-    fn token(&self, kind: TokenKind, position: Position, start: usize) -> Token {
-        Token { kind, position, offset: start, length: self.offset - start }
-    }
-
-    fn position(&self) -> Position {
-        Position { line: self.line, column: self.column }
+    fn token(&self, kind: TokenKind, start: usize) -> Token {
+        Token { kind, span: Span::new(start, self.offset) }
     }
 
     fn peek_char(&mut self) -> Option<char> {
@@ -141,17 +131,7 @@ impl Lexer<'_> {
     fn bump(&mut self) -> Option<char> {
         let (_, character) = self.chars.next()?;
         self.offset += character.len_utf8();
-        self.newline(character);
         Some(character)
-    }
-
-    fn newline(&mut self, character: char) {
-        if character == '\n' {
-            self.line += 1;
-            self.column = 1;
-        } else {
-            self.column += 1;
-        }
     }
 
     fn take_until_newline(&mut self) -> String {
@@ -167,7 +147,7 @@ impl Lexer<'_> {
         text
     }
 
-    fn skip_block_comment(&mut self, start: Position) -> Result<(), Error> {
+    fn skip_block_comment(&mut self, start: usize) -> Result<(), Report> {
         loop {
             match self.bump() {
                 Some('*') if self.peek_char() == Some('/') => {
@@ -175,17 +155,18 @@ impl Lexer<'_> {
                     return Ok(());
                 }
                 Some(_) => {}
-                None => return Err(Error::at(start, "unterminated block comment")),
+                None => return Err(Report::new(Code::UnterminatedComment, Span::new(start, self.offset))),
             }
         }
     }
 
-    fn take_string(&mut self, start: Position) -> Result<String, Error> {
+    fn take_string(&mut self, start: usize) -> Result<String, Report> {
         let mut text = String::new();
         loop {
             match self.bump() {
                 Some('"') => return Ok(text),
                 Some('\\') => {
+                    let escape_start = self.offset.saturating_sub(1);
                     let escaped = match self.bump() {
                         Some('"') => '"',
                         Some('\\') => '\\',
@@ -193,14 +174,16 @@ impl Lexer<'_> {
                         Some('t') => '\t',
                         Some('r') => '\r',
                         Some(other) => {
-                            return Err(Error::at(self.position(), format!("unknown escape `\\{other}`")));
+                            return Err(
+                                Report::new(Code::UnknownEscape, Span::new(escape_start, self.offset)).arg("escape", other.to_string())
+                            );
                         }
-                        None => return Err(Error::at(start, "unterminated string literal")),
+                        None => return Err(Report::new(Code::UnterminatedString, Span::new(start, self.offset))),
                     };
                     text.push(escaped);
                 }
                 Some(character) => text.push(character),
-                None => return Err(Error::at(start, "unterminated string literal")),
+                None => return Err(Report::new(Code::UnterminatedString, Span::new(start, self.offset))),
             }
         }
     }

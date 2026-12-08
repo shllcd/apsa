@@ -2,4 +2,8 @@
 source: crates/apsa_idl/tests/errors.rs
 expression: "render(include_str!(\"fixtures/invalid/bad_namespace.apsa\"))"
 ---
-line 1, column 11: namespace `Notes.V1` must be dot-separated lowercase identifiers
+Namespace `Notes.V1` must be dot-separated lowercase identifiers.
+  at 1:11
+> 1 | namespace Notes.V1;
+    |           ^^^^^^^^
+  2 |
