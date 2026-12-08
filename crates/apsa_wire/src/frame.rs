@@ -31,6 +31,29 @@ pub struct FrameHeader {
     pub length_bytes: usize,
 }
 
+impl FrameHeader {
+    pub fn new(kind: Kind, call_id: u64, body_bytes: usize, max_frame_bytes: usize) -> Result<Self, Error> {
+        let length_bytes = HEADER_BYTES.checked_add(body_bytes).ok_or(Error::FrameLengthOverflow { length_bytes: body_bytes })?;
+        if length_bytes > u32::MAX as usize {
+            return Err(Error::FrameLengthOverflow { length_bytes });
+        }
+        let total_bytes = PREFIX_BYTES.checked_add(length_bytes).ok_or(Error::FrameLengthOverflow { length_bytes })?;
+        if total_bytes > max_frame_bytes {
+            return Err(Error::FrameTooLarge { length_bytes, max_frame_bytes });
+        }
+        Ok(Self { version: PROTOCOL_VERSION, kind, call_id, length_bytes })
+    }
+
+    pub fn encode_into(&self, out: &mut Vec<u8>) -> Result<(), Error> {
+        let length_bytes = u32::try_from(self.length_bytes).map_err(|_| Error::FrameLengthOverflow { length_bytes: self.length_bytes })?;
+        out.extend_from_slice(&length_bytes.to_be_bytes());
+        out.push(self.version);
+        out.push(self.kind as u8);
+        out.extend_from_slice(&self.call_id.to_be_bytes());
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Frame<'de> {
     pub kind: Kind,
@@ -38,8 +61,22 @@ pub struct Frame<'de> {
     pub body: &'de [u8],
 }
 
+pub fn decode_length_prefix(prefix: &[u8; PREFIX_BYTES], max_frame_bytes: usize) -> Result<usize, Error> {
+    let length_bytes = u32::from_be_bytes(*prefix) as usize;
+    if length_bytes < HEADER_BYTES {
+        return Err(Error::FrameTooShort { length_bytes, header_bytes: HEADER_BYTES });
+    }
+    let total_bytes = PREFIX_BYTES.checked_add(length_bytes).ok_or(Error::FrameLengthOverflow { length_bytes })?;
+    if total_bytes > max_frame_bytes {
+        return Err(Error::FrameTooLarge { length_bytes, max_frame_bytes });
+    }
+    Ok(length_bytes)
+}
+
 pub fn decode_frame_header(input: &[u8], max_frame_bytes: usize) -> Result<FrameHeader, Error> {
-    let length_bytes = frame_length(input, max_frame_bytes)?;
+    let prefix = input.get(..PREFIX_BYTES).ok_or(Error::Codec(apsa_codec::Error::Eof))?;
+    let prefix = prefix.try_into().map_err(|_| Error::Codec(apsa_codec::Error::Eof))?;
+    let length_bytes = decode_length_prefix(prefix, max_frame_bytes)?;
     if input.len() < PREFIX_BYTES + HEADER_BYTES {
         return Err(Error::Codec(apsa_codec::Error::Eof));
     }
@@ -62,45 +99,16 @@ pub fn decode_frame(input: &[u8], max_frame_bytes: usize) -> Result<(Frame<'_>, 
     Ok((Frame { kind: header.kind, call_id: header.call_id, body }, total_bytes))
 }
 
-fn frame_length(input: &[u8], max_frame_bytes: usize) -> Result<usize, Error> {
-    let prefix = input.get(..PREFIX_BYTES).ok_or(Error::Codec(apsa_codec::Error::Eof))?;
-    let length_bytes = u32::from_be_bytes(prefix.try_into().map_err(|_| Error::Codec(apsa_codec::Error::Eof))?) as usize;
-    if length_bytes < HEADER_BYTES {
-        return Err(Error::FrameTooShort { length_bytes, header_bytes: HEADER_BYTES });
-    }
-    let total_bytes = PREFIX_BYTES.checked_add(length_bytes).ok_or(Error::FrameLengthOverflow { length_bytes })?;
-    if total_bytes > max_frame_bytes {
-        return Err(Error::FrameTooLarge { length_bytes, max_frame_bytes });
-    }
-    Ok(length_bytes)
-}
-
 pub fn encode_frame(kind: Kind, call_id: u64, body: &[u8], max_frame_bytes: usize) -> Result<Vec<u8>, Error> {
-    let total_bytes = frame_total(body.len(), max_frame_bytes)?;
-    let mut out = Vec::with_capacity(total_bytes);
+    let length_bytes = FrameHeader::new(kind, call_id, body.len(), max_frame_bytes)?.length_bytes;
+    let mut out = Vec::with_capacity(PREFIX_BYTES + length_bytes);
     encode_frame_into(kind, call_id, body, max_frame_bytes, &mut out)?;
     Ok(out)
 }
 
 pub fn encode_frame_into(kind: Kind, call_id: u64, body: &[u8], max_frame_bytes: usize, out: &mut Vec<u8>) -> Result<(), Error> {
-    frame_total(body.len(), max_frame_bytes)?;
-    let length_bytes = HEADER_BYTES + body.len();
-    out.extend_from_slice(&u32::try_from(length_bytes).map_err(|_| Error::FrameLengthOverflow { length_bytes })?.to_be_bytes());
-    out.push(PROTOCOL_VERSION);
-    out.push(kind as u8);
-    out.extend_from_slice(&call_id.to_be_bytes());
+    let header = FrameHeader::new(kind, call_id, body.len(), max_frame_bytes)?;
+    header.encode_into(out)?;
     out.extend_from_slice(body);
     Ok(())
-}
-
-fn frame_total(body_bytes: usize, max_frame_bytes: usize) -> Result<usize, Error> {
-    let length_bytes = HEADER_BYTES.checked_add(body_bytes).ok_or(Error::FrameLengthOverflow { length_bytes: body_bytes })?;
-    if length_bytes > u32::MAX as usize {
-        return Err(Error::FrameLengthOverflow { length_bytes });
-    }
-    let total_bytes = PREFIX_BYTES.checked_add(length_bytes).ok_or(Error::FrameLengthOverflow { length_bytes })?;
-    if total_bytes > max_frame_bytes {
-        return Err(Error::FrameTooLarge { length_bytes, max_frame_bytes });
-    }
-    Ok(total_bytes)
 }

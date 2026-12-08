@@ -1,5 +1,6 @@
 use apsa_wire::{
-    Code, Error, HEADER_BYTES, Kind, PREFIX_BYTES, PROTOCOL_VERSION, decode_frame, decode_frame_header, encode_frame, encode_frame_into,
+    Code, Error, FrameHeader, HEADER_BYTES, Kind, PREFIX_BYTES, PROTOCOL_VERSION, decode_frame, decode_frame_header, decode_length_prefix,
+    encode_frame, encode_frame_into,
 };
 
 const LIMIT_BYTES: usize = 1024;
@@ -119,4 +120,43 @@ fn maps_errors_to_codes() {
     for (error, code) in cases {
         assert_eq!(error.code(), code, "{error}");
     }
+}
+
+#[test]
+fn decodes_the_length_prefix_alone() {
+    let bytes = encode_frame(Kind::Request, 0, b"body", LIMIT_BYTES).unwrap();
+    let prefix: [u8; PREFIX_BYTES] = bytes[..PREFIX_BYTES].try_into().unwrap();
+    assert_eq!(decode_length_prefix(&prefix, LIMIT_BYTES), Ok(HEADER_BYTES + 4));
+    assert_eq!(
+        decode_length_prefix(&prefix, PREFIX_BYTES + HEADER_BYTES + 3),
+        Err(Error::FrameTooLarge { length_bytes: HEADER_BYTES + 4, max_frame_bytes: PREFIX_BYTES + HEADER_BYTES + 3 })
+    );
+    assert_eq!(decode_length_prefix(&[0, 0, 0, 9], LIMIT_BYTES), Err(Error::FrameTooShort { length_bytes: 9, header_bytes: HEADER_BYTES }));
+}
+
+#[test]
+fn encodes_a_header_without_a_body() {
+    let mut bytes = Vec::new();
+    FrameHeader::new(Kind::Response, 42, 3, LIMIT_BYTES).unwrap().encode_into(&mut bytes).unwrap();
+    assert_eq!(bytes.len(), PREFIX_BYTES + HEADER_BYTES);
+    bytes.extend_from_slice(b"abc");
+    let (frame, consumed) = decode_frame(&bytes, LIMIT_BYTES).unwrap();
+    assert_eq!(frame.kind, Kind::Response);
+    assert_eq!(frame.call_id, 42);
+    assert_eq!(frame.body, b"abc");
+    assert_eq!(consumed, bytes.len());
+}
+
+#[test]
+fn rejects_headers_outside_the_limits() {
+    let exact = PREFIX_BYTES + HEADER_BYTES;
+    assert_eq!(
+        FrameHeader::new(Kind::Request, 0, 0, exact),
+        Ok(FrameHeader { version: PROTOCOL_VERSION, kind: Kind::Request, call_id: 0, length_bytes: HEADER_BYTES })
+    );
+    assert_eq!(
+        FrameHeader::new(Kind::Request, 0, 1, exact),
+        Err(Error::FrameTooLarge { length_bytes: HEADER_BYTES + 1, max_frame_bytes: exact })
+    );
+    assert_eq!(FrameHeader::new(Kind::Request, 0, usize::MAX, LIMIT_BYTES), Err(Error::FrameLengthOverflow { length_bytes: usize::MAX }));
 }
