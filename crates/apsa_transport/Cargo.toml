@@ -1,0 +1,41 @@
+[package]
+name = "apsa_transport"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Sockets, pools, TLS and server lifecycle for Apsa"
+
+[features]
+default = ["tcp"]
+tcp = []
+uds = []
+http = ["dep:apsa_http"]
+tls = ["dep:futures-rustls", "dep:rustls-pemfile", "dep:webpki-roots"]
+
+[dependencies]
+apsa_codec.workspace = true
+apsa_core.workspace = true
+apsa_wire.workspace = true
+async-executor.workspace = true
+async-io.workspace = true
+async-lock.workspace = true
+async-net.workspace = true
+bytes.workspace = true
+event-listener.workspace = true
+futures-io.workspace = true
+futures-lite.workspace = true
+thiserror.workspace = true
+apsa_http = { workspace = true, optional = true }
+futures-rustls = { workspace = true, optional = true, features = ["ring", "tls12", "logging"] }
+rustls-pemfile = { workspace = true, optional = true }
+webpki-roots = { workspace = true, optional = true }
+
+[dev-dependencies]
+apsa_idl.workspace = true
+futures-lite.workspace = true
+rcgen.workspace = true
+
+[lints]
+workspace = true

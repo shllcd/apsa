@@ -13,23 +13,29 @@ publish = false
 apsa_codec = { path = "crates/apsa_codec", version = "0.1.0" }
 apsa_codec_derive = { path = "crates/apsa_codec_derive", version = "0.1.0" }
 apsa_core = { path = "crates/apsa_core", version = "0.1.0" }
+apsa_http = { path = "crates/apsa_http", version = "0.1.0" }
 apsa_idl = { path = "crates/apsa_idl", version = "0.1.0" }
 apsa_lsp = { path = "crates/apsa_lsp", version = "0.1.0" }
 apsa_wire = { path = "crates/apsa_wire", version = "0.1.0" }
 async-executor = "1.14.1"
 async-io = "2.6.0"
+async-lock = "3.5.0"
+async-net = "2.0.0"
 bytes = { version = "1.12.2", default-features = false }
 clap = { version = "4.6.10", features = ["derive"] }
 divan = { package = "codspeed-divan-compat", version = "6.1.0" }
 event-listener = "5.4.2"
 futures-io = "0.3.34"
 futures-lite = "2.7.0"
+futures-rustls = { version = "0.26.0", default-features = false }
 httparse = "1.10.1"
 insta = "1.49.0"
 lsp-server = "0.10.0"
 lsp-types = "0.97.0"
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
+rcgen = "0.14.10"
+rustls-pemfile = "2.2.0"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.157"
 signal-hook = { version = "0.3.18", features = ["iterator"] }
@@ -37,6 +43,7 @@ syn = { version = "3.0.10", features = ["visit"] }
 thiserror = "2.0.21"
 trybuild = "1.0.116"
 uuid = { version = "1.29.3", default-features = false }
+webpki-roots = "1.0.12"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
