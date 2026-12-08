@@ -117,3 +117,37 @@ fn child_resets_identity_and_keeps_context() -> TestResult {
     assert_eq!(child.ext::<u32>(), Some(&11));
     Ok(())
 }
+
+#[test]
+fn requests_seed_identity_timeout_and_metadata() -> TestResult {
+    let (name, value) = header("tenant", "acme")?;
+    let mut metadata = Metadata::new();
+    metadata.insert(name.clone(), value.clone());
+    let request_id = Uuid::from_u128(9);
+    let request = apsa_wire::Request {
+        service: "svc".to_owned(),
+        method: "call".to_owned(),
+        method_id: Some(1),
+        request_id: Some(request_id),
+        timeout_ms: Some(1_000),
+        headers: metadata,
+        body: bytes::Bytes::new(),
+    };
+
+    let cx = Ctx::from_request(&request);
+    assert_eq!(cx.request_id(), request_id);
+    assert!(cx.remaining_ms().is_some_and(|remaining| remaining <= 1_000));
+    assert_eq!(cx.header(&name), Some(&value));
+    assert_eq!(cx.service(), "");
+    assert_eq!(cx.method(), "");
+    assert!(!cx.is_idempotent());
+
+    let mut bare = request.clone();
+    bare.request_id = None;
+    bare.timeout_ms = None;
+    let cx = Ctx::from_request(&bare);
+    assert_eq!(cx.request_id().get_version_num(), 7);
+    assert!(cx.deadline().is_none());
+    assert_eq!(cx.header(&name), Some(&value));
+    Ok(())
+}

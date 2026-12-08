@@ -2,6 +2,7 @@ use std::any::type_name;
 use std::fmt;
 
 pub use apsa_wire::Code;
+use apsa_wire::WireErrorResponse;
 use bytes::Bytes;
 
 pub type BoxError = Box<dyn std::error::Error + Send + Sync + 'static>;
@@ -65,6 +66,29 @@ impl RpcError {
     #[must_use]
     pub fn detail_payload(&self) -> Option<&Bytes> {
         self.detail_payload.as_ref()
+    }
+
+    #[must_use]
+    pub fn to_wire(&self) -> WireErrorResponse {
+        WireErrorResponse {
+            code: self.code,
+            message: self.message.clone(),
+            retry_after_ms: self.retry_after_ms,
+            detail_type: self.detail_type.clone(),
+            detail_payload: self.detail_payload.clone(),
+        }
+    }
+}
+
+impl From<WireErrorResponse> for RpcError {
+    fn from(error: WireErrorResponse) -> Self {
+        Self {
+            code: error.code,
+            message: error.message,
+            retry_after_ms: error.retry_after_ms,
+            detail_type: error.detail_type,
+            detail_payload: error.detail_payload,
+        }
     }
 }
 

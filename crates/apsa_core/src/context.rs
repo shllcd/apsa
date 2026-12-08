@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-pub use apsa_wire::{HeaderName, HeaderValue, Metadata};
+pub use apsa_wire::{HeaderName, HeaderValue, Metadata, Request};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -29,6 +29,19 @@ struct Extensions {
 }
 
 impl Ctx {
+    #[must_use]
+    pub fn from_request(request: &Request) -> Self {
+        let cx = match request.request_id {
+            Some(request_id) => Self::new().with_request_id(request_id),
+            None => Self::new(),
+        };
+        let cx = match request.timeout_ms {
+            Some(timeout_ms) => cx.with_timeout_ms(timeout_ms),
+            None => cx,
+        };
+        cx.with_metadata(request.headers.clone())
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self {

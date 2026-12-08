@@ -61,3 +61,21 @@ fn call_error_maps_both_sides_and_exposes_its_source() {
     assert_eq!(CallError::<DomainError>::from(rpc.clone()).into_rpc(), Some(rpc));
     assert_eq!(CallError::<DomainError>::from(RpcError::new(Code::Internal, "x")).into_domain(), None);
 }
+
+#[test]
+fn wire_errors_round_trip_every_field() {
+    let error = RpcError::new(Code::ResourceExhausted, "slow down").with_retry_after_ms(750).with_detail(&42u32);
+    let wire = error.to_wire();
+    assert_eq!(wire.code, Code::ResourceExhausted);
+    assert_eq!(wire.message, "slow down");
+    assert_eq!(wire.retry_after_ms, Some(750));
+    assert_eq!(RpcError::from(wire), error);
+    assert_eq!(error.to_wire().detail_type.as_deref(), error.detail_type());
+
+    let plain = RpcError::from(apsa_wire::WireErrorResponse::new(Code::NotFound, "gone"));
+    assert_eq!(plain.code(), Code::NotFound);
+    assert_eq!(plain.message(), "gone");
+    assert_eq!(plain.retry_after_ms(), None);
+    assert_eq!(plain.detail_type(), None);
+    assert_eq!(plain.detail_payload(), None);
+}

@@ -1,4 +1,5 @@
 mod context;
+pub mod deadline;
 mod error;
 mod lifecycle;
 mod router;
