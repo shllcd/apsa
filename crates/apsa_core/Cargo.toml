@@ -1,0 +1,26 @@
+[package]
+name = "apsa_core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Runtime-independent core types for the Apsa framework"
+
+[dependencies]
+apsa_codec.workspace = true
+apsa_wire.workspace = true
+async-executor.workspace = true
+async-io.workspace = true
+bytes.workspace = true
+event-listener.workspace = true
+futures-lite.workspace = true
+signal-hook.workspace = true
+thiserror.workspace = true
+uuid = { workspace = true, features = ["std", "v7"] }
+
+[dev-dependencies]
+futures-lite.workspace = true
+
+[lints]
+workspace = true
