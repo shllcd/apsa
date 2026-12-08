@@ -1,0 +1,5 @@
+error: apsa_codec does not support unions
+ --> tests/ui/union.rs:4:1
+  |
+4 | union Pair {
+  | ^^^^^

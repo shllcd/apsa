@@ -1,0 +1,6 @@
+error: #[codec(unknown)] goes alone on the last field
+ --> tests/ui/unknown_not_last.rs:6:5
+  |
+6 | /     #[codec(unknown)]
+7 | |     rest: Unknown,
+  | |_________________^

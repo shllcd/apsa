@@ -1,0 +1,23 @@
+[package]
+name = "apsa_codec_derive"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Derive macros for apsa_codec"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
+
+[dev-dependencies]
+apsa_codec.workspace = true
+trybuild.workspace = true
+
+[lints]
+workspace = true

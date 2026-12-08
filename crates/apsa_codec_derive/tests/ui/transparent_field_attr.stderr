@@ -1,0 +1,5 @@
+error: a transparent field only supports #[codec(with = "...")]
+ --> tests/ui/transparent_field_attr.rs:5:14
+  |
+5 | struct Value(#[codec(skip)] u32);
+  |              ^^^^^^^^^^^^^^^^^^

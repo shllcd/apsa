@@ -1,0 +1,7 @@
+error: at most 64 Option fields fit the presence mask, found 65
+ --> tests/ui/too_many_options.rs:3:10
+  |
+3 | #[derive(Encode)]
+  |          ^^^^^^
+  |
+  = note: this error originates in the derive macro `Encode` (in Nightly builds, run with -Z macro-backtrace for more info)

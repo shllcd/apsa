@@ -1,0 +1,6 @@
+error: #[codec(skip)] cannot be combined with #[codec(with)]
+ --> tests/ui/skip_with.rs:5:5
+  |
+5 | /     #[codec(skip, with = "hex")]
+6 | |     value: u32,
+  | |______________^

@@ -1,0 +1,6 @@
+error: optional fields are already absent when missing; drop #[codec(default)]
+ --> tests/ui/default_on_option.rs:5:5
+  |
+5 | /     #[codec(default)]
+6 | |     value: Option<u32>,
+  | |______________________^

@@ -1,0 +1,31 @@
+[package]
+name = "apsa_codec"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Positional binary codec for the Apsa framework"
+
+[features]
+default = ["derive"]
+std = []
+derive = ["dep:apsa_codec_derive"]
+
+[dependencies]
+apsa_codec_derive = { workspace = true, optional = true }
+
+[dev-dependencies]
+divan.workspace = true
+
+[[bench]]
+name = "codspeed"
+harness = false
+
+[[test]]
+name = "std_collections"
+path = "tests/std_collections.rs"
+required-features = ["std"]
+
+[lints]
+workspace = true

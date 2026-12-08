@@ -1,0 +1,5 @@
+error: #[codec(transparent)] needs a struct with exactly one field
+ --> tests/ui/transparent_not_single.rs:5:8
+  |
+5 | struct Pair(u32, u32);
+  |        ^^^^

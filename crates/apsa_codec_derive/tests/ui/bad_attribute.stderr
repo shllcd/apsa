@@ -1,0 +1,5 @@
+error: expected `transparent` or `crate`
+ --> tests/ui/bad_attribute.rs:4:9
+  |
+4 | #[codec(renamed)]
+  |         ^^^^^^^

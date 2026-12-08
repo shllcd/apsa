@@ -1,0 +1,5 @@
+error: apsa_codec does not support const generics
+ --> tests/ui/const_generic.rs:4:12
+  |
+4 | struct Row<const N: usize> {
+  |            ^^^^^^^^^^^^^^

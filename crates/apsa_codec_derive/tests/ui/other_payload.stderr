@@ -1,0 +1,6 @@
+error: #[codec(other)] requires a unit variant or one holding a u8, u16 or u32
+ --> tests/ui/other_payload.rs:5:5
+  |
+5 | /     #[codec(other)]
+6 | |     Unknown(u32, u32),
+  | |_____________________^

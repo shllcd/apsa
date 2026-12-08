@@ -1,0 +1,5 @@
+error: a variant discriminant must be an integer literal
+ --> tests/ui/discriminant_expression.rs:5:12
+  |
+5 |     Left = 1 + 1,
+  |            ^^^^^

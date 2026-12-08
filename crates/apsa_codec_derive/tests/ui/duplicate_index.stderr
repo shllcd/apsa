@@ -1,0 +1,15 @@
+error: variant index 1 is already used
+ --> tests/ui/duplicate_index.rs:6:5
+  |
+6 |     Right = 1,
+  |     ^^^^^^^^^
+
+error[E0081]: discriminant value `1` assigned more than once
+ --> tests/ui/duplicate_index.rs:4:1
+  |
+4 | enum Kind {
+  | ^^^^^^^^^
+5 |     Left = 1,
+  |            - `1` assigned here
+6 |     Right = 1,
+  |             - `1` assigned here

@@ -10,15 +10,22 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+apsa_codec = { path = "crates/apsa_codec", version = "0.1.0" }
+apsa_codec_derive = { path = "crates/apsa_codec_derive", version = "0.1.0" }
 apsa_idl = { path = "crates/apsa_idl", version = "0.1.0" }
 apsa_lsp = { path = "crates/apsa_lsp", version = "0.1.0" }
 clap = { version = "4.6.10", features = ["derive"] }
+divan = { package = "codspeed-divan-compat", version = "6.1.0" }
 insta = "1.49.0"
 lsp-server = "0.10.0"
 lsp-types = "0.97.0"
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.157"
+syn = { version = "3.0.10", features = ["visit"] }
 thiserror = "2.0.21"
+trybuild = "1.0.116"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
