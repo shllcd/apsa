@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 apsa_codec = { path = "crates/apsa_codec", version = "0.1.0" }
 apsa_codec_derive = { path = "crates/apsa_codec_derive", version = "0.1.0" }
+apsa_db = { path = "crates/apsa_db", version = "0.1.0" }
 apsa_core = { path = "crates/apsa_core", version = "0.1.0" }
 apsa_http = { path = "crates/apsa_http", version = "0.1.0" }
 apsa_idl = { path = "crates/apsa_idl", version = "0.1.0" }
@@ -35,6 +36,8 @@ lsp-types = "0.97.0"
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
 rcgen = "0.14.10"
+redb = "5.0.1"
+reflink-copy = "0.1.34"
 rustls-pemfile = "2.2.0"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.157"

@@ -1,0 +1,25 @@
+[package]
+name = "apsa_db"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Embedded persistence engine for the Apsa framework"
+
+[dependencies]
+apsa_codec = { workspace = true, features = ["uuid"] }
+apsa_core.workspace = true
+async-executor.workspace = true
+async-io.workspace = true
+async-lock.workspace = true
+event-listener.workspace = true
+futures-lite.workspace = true
+redb.workspace = true
+reflink-copy.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+
+[lints]
+workspace = true
