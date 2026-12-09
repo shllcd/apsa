@@ -1,12 +1,7 @@
 #![expect(dead_code, reason = "test harness")]
 
 mod apsa {
-    pub use apsa_codec as codec;
-    pub use apsa_db as db;
-
-    pub type Bytes = ::std::vec::Vec<u8>;
-    pub type Timestamp = u64;
-    pub type Uuid = uuid::Uuid;
+    pub use ::apsa::*;
 }
 
 mod migrations {
@@ -80,7 +75,7 @@ fn row_codecs_round_trip() {
         state: PostState::Published,
         created: 1,
         changed: 2,
-        cover: Some(vec![1, 2, 3]),
+        cover: Some(vec![1, 2, 3].into()),
         tags: vec!["a".to_owned()],
     };
     let bytes = apsa::codec::to_vec(&row);
@@ -120,7 +115,7 @@ fn generated_tables_work_with_the_real_store() {
         state: PostState::Draft,
         created: 1,
         changed: 2,
-        cover: Some(vec![1, 2, 3]),
+        cover: Some(vec![1, 2, 3].into()),
         tags: vec!["tag".to_owned()],
     };
     futures_lite::future::block_on(store.write({

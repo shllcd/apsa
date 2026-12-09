@@ -1,0 +1,34 @@
+[package]
+name = "apsa"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Schema-first unary RPC framework"
+
+[features]
+default = ["tcp"]
+tcp = ["apsa_transport/tcp"]
+uds = ["apsa_transport/uds"]
+tls = ["apsa_transport/tls"]
+http = ["apsa_transport/http", "dep:apsa_http"]
+db = ["dep:apsa_db"]
+
+[dependencies]
+apsa_codec.workspace = true
+apsa_core.workspace = true
+apsa_db = { workspace = true, optional = true }
+apsa_http = { workspace = true, optional = true }
+apsa_transport = { workspace = true, default-features = false }
+apsa_wire.workspace = true
+async-io.workspace = true
+async-lock.workspace = true
+bytes.workspace = true
+uuid = { workspace = true, features = ["std", "v7"] }
+
+[dev-dependencies]
+futures-lite.workspace = true
+
+[lints]
+workspace = true

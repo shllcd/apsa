@@ -67,6 +67,7 @@ impl HttpConfig {
         Self { listener: HttpListener::Uds(path.into()), router }
     }
 
+    #[cfg(feature = "tls")]
     fn is_tcp(&self) -> bool {
         #[cfg(any(feature = "tcp", feature = "http"))]
         {

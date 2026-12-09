@@ -3,193 +3,7 @@
 use std::future::Future;
 
 mod apsa {
-    use std::pin::Pin;
-    use std::sync::Arc;
-
-    pub use apsa_codec as codec;
-    pub use apsa_wire as wire;
-    pub use apsa_wire::{Code, HeaderName, HeaderValue, Metadata};
-
-    pub type Bytes = bytes::Bytes;
-    pub type Timestamp = u64;
-    pub type Uuid = uuid::Uuid;
-
-    #[derive(Clone, Debug)]
-    pub struct Ctx {
-        request_id: Uuid,
-        service: String,
-        method: String,
-        idempotent: bool,
-        timeout_ms: Option<u64>,
-        headers: Metadata,
-    }
-
-    impl Ctx {
-        pub fn new() -> Self {
-            Self {
-                request_id: Uuid::nil(),
-                service: String::new(),
-                method: String::new(),
-                idempotent: false,
-                timeout_ms: None,
-                headers: Metadata::new(),
-            }
-        }
-
-        pub fn with_service(&self, service: &str) -> Self {
-            Self { service: service.to_owned(), ..self.clone() }
-        }
-
-        pub fn with_method(&self, method: &str) -> Self {
-            Self { method: method.to_owned(), ..self.clone() }
-        }
-
-        pub fn with_idempotent(&self, idempotent: bool) -> Self {
-            Self { idempotent, ..self.clone() }
-        }
-
-        pub fn with_timeout_ms(&self, timeout_ms: u64) -> Self {
-            Self { timeout_ms: Some(timeout_ms), ..self.clone() }
-        }
-
-        pub fn with_header(&self, name: HeaderName, value: HeaderValue) -> Self {
-            let mut headers = self.headers.clone();
-            headers.insert(name, value);
-            Self { headers, ..self.clone() }
-        }
-
-        pub fn request_id(&self) -> Uuid {
-            self.request_id
-        }
-
-        pub fn remaining_ms(&self) -> Option<u64> {
-            self.timeout_ms
-        }
-
-        pub fn service(&self) -> &str {
-            &self.service
-        }
-
-        pub fn method(&self) -> &str {
-            &self.method
-        }
-
-        pub fn is_idempotent(&self) -> bool {
-            self.idempotent
-        }
-
-        pub fn metadata(&self) -> impl Iterator<Item = (&HeaderName, &HeaderValue)> {
-            self.headers.iter()
-        }
-    }
-
-    #[derive(Clone, Debug, PartialEq, Eq)]
-    pub struct RpcError {
-        code: Code,
-        message: String,
-        retry_after_ms: Option<u64>,
-        detail_type: Option<String>,
-        detail_payload: Option<Bytes>,
-    }
-
-    impl RpcError {
-        pub fn new(code: Code, message: impl Into<String>) -> Self {
-            Self { code, message: message.into(), retry_after_ms: None, detail_type: None, detail_payload: None }
-        }
-
-        pub fn with_retry_after_ms(self, retry_after_ms: u64) -> Self {
-            Self { retry_after_ms: Some(retry_after_ms), ..self }
-        }
-
-        pub fn with_detail<T: codec::Encode>(self, detail: &T) -> Self {
-            Self {
-                detail_type: Some(std::any::type_name::<T>().to_owned()),
-                detail_payload: Some(Bytes::from(codec::to_vec(detail))),
-                ..self
-            }
-        }
-
-        pub fn code(&self) -> Code {
-            self.code
-        }
-
-        pub fn message(&self) -> &str {
-            &self.message
-        }
-
-        pub fn detail_type(&self) -> Option<&str> {
-            self.detail_type.as_deref()
-        }
-
-        pub fn detail<T: for<'de> codec::Decode<'de>>(&self) -> Result<T, DetailError> {
-            let actual = self.detail_type.as_deref().ok_or(DetailError::Missing)?;
-            if actual != std::any::type_name::<T>() {
-                return Err(DetailError::TypeMismatch);
-            }
-            let payload = self.detail_payload.as_deref().ok_or(DetailError::Missing)?;
-            codec::from_slice(payload).map_err(|_| DetailError::Codec)
-        }
-    }
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub enum DetailError {
-        Missing,
-        TypeMismatch,
-        Codec,
-    }
-
-    #[derive(Clone, Debug, PartialEq, Eq)]
-    pub enum CallError<E> {
-        Domain(E),
-        Rpc(RpcError),
-    }
-
-    impl<E> From<RpcError> for CallError<E> {
-        fn from(error: RpcError) -> Self {
-            Self::Rpc(error)
-        }
-    }
-
-    pub trait Service: Send + Sync + 'static {
-        fn call<'a>(&'a self, cx: &'a Ctx, req: wire::Request) -> impl Future<Output = Result<wire::Response, RpcError>> + Send + 'a;
-    }
-
-    pub trait Routable: Service {
-        const NAME: &'static str;
-    }
-
-    trait Erased: Send + Sync + 'static {
-        fn call<'a>(
-            &'a self,
-            cx: &'a Ctx,
-            req: wire::Request,
-        ) -> Pin<Box<dyn Future<Output = Result<wire::Response, RpcError>> + Send + 'a>>;
-    }
-
-    impl<S: Service> Erased for S {
-        fn call<'a>(
-            &'a self,
-            cx: &'a Ctx,
-            req: wire::Request,
-        ) -> Pin<Box<dyn Future<Output = Result<wire::Response, RpcError>> + Send + 'a>> {
-            Box::pin(<S as Service>::call(self, cx, req))
-        }
-    }
-
-    #[derive(Clone)]
-    pub struct Channel {
-        inner: Arc<dyn Erased>,
-    }
-
-    impl Channel {
-        pub fn in_process<S: Service>(service: S) -> Self {
-            Self { inner: Arc::new(service) }
-        }
-
-        pub fn call<'a>(&'a self, cx: &'a Ctx, req: wire::Request) -> impl Future<Output = Result<wire::Response, RpcError>> + Send + 'a {
-            self.inner.call(cx, req)
-        }
-    }
+    pub use ::apsa::*;
 }
 
 mod common {
@@ -205,7 +19,7 @@ mod numbers {
 }
 
 use apsa::codec::{from_slice, to_vec};
-use apsa::{CallError, Channel, Code, Ctx};
+use apsa::{CallError, Channel, Code, Ctx, Router};
 use common::{Page, PageReq};
 use notes::{CreateNoteReq, Note, NoteError, NotesClient, NotesServer, NotesService, Visibility};
 
@@ -292,7 +106,7 @@ fn unknown_union_variants_round_trip() {
 #[test]
 fn client_and_server_round_trip() {
     let server = NotesServer::new(NotesImpl);
-    let client = NotesClient::new(Channel::in_process(server));
+    let client = NotesClient::new(Channel::in_process(Router::new().mount(server)));
     let page = block_on(client.list(&Ctx::new(), PageReq { limit: 3, cursor: None })).expect("list");
     assert_eq!(page.items.len(), 1);
     assert_eq!(page.items[0].title, "3");
@@ -302,7 +116,7 @@ fn client_and_server_round_trip() {
 #[test]
 fn domain_errors_are_reconstructed() {
     let server = NotesServer::new(NotesImpl);
-    let client = NotesClient::new(Channel::in_process(server));
+    let client = NotesClient::new(Channel::in_process(Router::new().mount(server)));
     let request =
         CreateNoteReq { title: "missing".to_owned(), visibility: Visibility::Public, tags: Vec::new(), body: bytes::Bytes::new() };
     let error = block_on(client.create(&Ctx::new(), request)).expect_err("domain error");
@@ -315,7 +129,7 @@ fn domain_errors_are_reconstructed() {
 #[test]
 fn rpc_errors_survive_the_round_trip() {
     let server = NotesServer::new(NotesImpl);
-    let client = NotesClient::new(Channel::in_process(server));
+    let client = NotesClient::new(Channel::in_process(Router::new().mount(server)));
     let request = CreateNoteReq { title: "other".to_owned(), visibility: Visibility::Public, tags: Vec::new(), body: bytes::Bytes::new() };
     let error = block_on(client.create(&Ctx::new(), request)).expect_err("rpc error");
     match error {

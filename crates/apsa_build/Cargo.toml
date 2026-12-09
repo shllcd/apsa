@@ -20,9 +20,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+apsa = { workspace = true, features = ["db"] }
 apsa_codec = { workspace = true, features = ["bytes", "uuid"] }
-apsa_db.workspace = true
-apsa_wire.workspace = true
 bytes.workspace = true
 futures-lite.workspace = true
 insta.workspace = true

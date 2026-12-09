@@ -10,6 +10,8 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+apsa = { path = "crates/apsa", version = "0.1.0" }
+apsa_build = { path = "crates/apsa_build", version = "0.1.0" }
 apsa_codec = { path = "crates/apsa_codec", version = "0.1.0" }
 apsa_codec_derive = { path = "crates/apsa_codec_derive", version = "0.1.0" }
 apsa_db = { path = "crates/apsa_db", version = "0.1.0" }
@@ -17,6 +19,7 @@ apsa_core = { path = "crates/apsa_core", version = "0.1.0" }
 apsa_http = { path = "crates/apsa_http", version = "0.1.0" }
 apsa_idl = { path = "crates/apsa_idl", version = "0.1.0" }
 apsa_lsp = { path = "crates/apsa_lsp", version = "0.1.0" }
+apsa_transport = { path = "crates/apsa_transport", version = "0.1.0" }
 apsa_wire = { path = "crates/apsa_wire", version = "0.1.0" }
 async-executor = "1.14.1"
 async-io = "2.6.0"

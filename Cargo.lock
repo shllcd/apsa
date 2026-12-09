@@ -77,13 +77,29 @@ dependencies = [
 ]
 
 [[package]]
-name = "apsa_build"
+name = "apsa"
 version = "0.1.0"
 dependencies = [
  "apsa_codec",
+ "apsa_core",
  "apsa_db",
- "apsa_idl",
+ "apsa_http",
+ "apsa_transport",
  "apsa_wire",
+ "async-io",
+ "async-lock",
+ "bytes",
+ "futures-lite",
+ "uuid",
+]
+
+[[package]]
+name = "apsa_build"
+version = "0.1.0"
+dependencies = [
+ "apsa",
+ "apsa_codec",
+ "apsa_idl",
  "bytes",
  "futures-lite",
  "insta",
@@ -98,10 +114,14 @@ dependencies = [
 name = "apsa_cli"
 version = "0.1.0"
 dependencies = [
+ "apsa",
+ "apsa_build",
  "apsa_idl",
  "apsa_lsp",
  "clap",
+ "futures-lite",
  "serde_json",
+ "thiserror",
 ]
 
 [[package]]

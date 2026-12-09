@@ -1,11 +1,9 @@
-use std::process::ExitCode;
-
-pub fn run() -> ExitCode {
+pub fn run() -> bool {
     match apsa_lsp::server::serve() {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => true,
         Err(error) => {
             eprintln!("apsa lsp: {error}");
-            ExitCode::FAILURE
+            false
         }
     }
 }
