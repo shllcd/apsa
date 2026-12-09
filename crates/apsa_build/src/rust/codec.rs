@@ -176,7 +176,7 @@ fn decode_field(field: &Field, bits: &[(usize, u16)], renderer: &Renderer<'_>) -
     Ok("apsa::codec::Decode::decode(r)?".to_owned())
 }
 
-fn default_expr(field: &Field, renderer: &Renderer<'_>) -> Result<String, BuildError> {
+pub(crate) fn default_expr(field: &Field, renderer: &Renderer<'_>) -> Result<String, BuildError> {
     let Some(default) = &field.default else {
         return Ok("::core::default::Default::default()".to_owned());
     };

@@ -159,7 +159,13 @@ pub(crate) fn super_prefix(depth: usize) -> String {
     "super::".repeat(depth)
 }
 
-pub(crate) fn module_file(program: &Program, module: usize, crate_path: &str, emit_database: bool) -> Result<GeneratedFile, BuildError> {
+pub(crate) fn module_file(
+    program: &Program,
+    module: usize,
+    crate_path: &str,
+    emit_database: bool,
+    latest_migration: u64,
+) -> Result<GeneratedFile, BuildError> {
     let Some(source) = program.module(module) else {
         return Err(BuildError::InvalidConfig { message: "generated module is missing from the program".to_owned() });
     };
@@ -174,7 +180,7 @@ pub(crate) fn module_file(program: &Program, module: usize, crate_path: &str, em
         }
     }
     if emit_database && program.db_host == Some(module) {
-        crate::db::emit(&mut renderer)?;
+        crate::db::emit(&mut renderer, latest_migration)?;
     }
     let contents = renderer.finish();
     let contents = if crate_path == "apsa" { contents } else { contents.replace("apsa::", &format!("{crate_path}::")) };

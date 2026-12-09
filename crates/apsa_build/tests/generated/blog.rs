@@ -47,73 +47,72 @@ impl<'de> crate::apsa::codec::Decode<'de> for PostState {
 
 
 pub mod db {
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct TableDescriptor {
-        pub name: &'static str,
-        pub primary_key: &'static str,
-    }
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct IndexKeyDescriptor {
-        pub field: &'static str,
-        pub is_multi: bool,
-    }
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct IndexDescriptor {
-        pub name: &'static str,
-        pub keys: &'static [IndexKeyDescriptor],
-        pub is_unique: bool,
-    }
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct BucketDescriptor {
-        pub name: &'static str,
-        pub key: &'static str,
-        pub max_bytes: ::core::option::Option<u64>,
-    }
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct ReferenceDescriptor {
-        pub field: &'static str,
-        pub table: &'static str,
-        pub key: &'static str,
-        pub cascade: bool,
-    }
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct JobDescriptor {
-        pub queue: &'static str,
-        pub job: &'static str,
-        pub ordinal: u16,
-        pub priority: u8,
-        pub lease_ms: u64,
-        pub max_retries: u32,
-        pub dedup_field: ::core::option::Option<&'static str>,
-    }
-
     pub fn open(path: impl ::std::convert::AsRef<::std::path::Path>) -> crate::apsa::db::Result<crate::apsa::db::Store> {
-        crate::apsa::db::Store::open_writer(path, ::core::default::Default::default())
+        crate::apsa::db::Store::open_writer(path, &SCHEMA, ::core::default::Default::default())
     }
 
     pub fn open_with(path: impl ::std::convert::AsRef<::std::path::Path>, options: crate::apsa::db::OpenOptions) -> crate::apsa::db::Result<crate::apsa::db::Store> {
-        crate::apsa::db::Store::open_writer(path, options)
+        crate::apsa::db::Store::open_writer(path, &SCHEMA, options)
+    }
+
+    pub fn open_reader(path: impl ::std::convert::AsRef<::std::path::Path>) -> crate::apsa::db::Result<crate::apsa::db::Store> {
+        crate::apsa::db::Store::open_reader(path, &SCHEMA, ::core::default::Default::default())
+    }
+
+    pub fn open_reader_with(path: impl ::std::convert::AsRef<::std::path::Path>, options: crate::apsa::db::OpenOptions) -> crate::apsa::db::Result<crate::apsa::db::Store> {
+        crate::apsa::db::Store::open_reader(path, &SCHEMA, options)
     }
 
     pub fn migrator() -> crate::apsa::db::Migrator {
         crate::migrations::migrator()
     }
 
+    pub const SCHEMA: crate::apsa::db::SchemaDescriptor = crate::apsa::db::SchemaDescriptor {
+        name: "blog",
+        format_version: crate::apsa::db::STORE_FORMAT_VERSION,
+        latest_migration: 0,
+        tables: &[
+            users::TABLE,
+            posts::TABLE,
+        ],
+        queues: &[
+            jobs::QUEUE,
+        ],
+    };
+
+    impl crate::apsa::db::KeyPart for super::PostState {
+        fn encode_key(&self, out: &mut ::std::vec::Vec<u8>) {
+            let value: u32 = match self {
+                Self::Draft => 0,
+                Self::Published => 1,
+                Self::Archived => 2,
+                Self::Unknown(value) => u32::from(*value),
+            };
+            out.extend_from_slice(&value.to_be_bytes());
+        }
+    }
+
     pub mod users {
-        pub const TABLE: super::TableDescriptor = super::TableDescriptor { name: "users", primary_key: "id" };
+        pub const TABLE: crate::apsa::db::TableDescriptor = crate::apsa::db::TableDescriptor {
+            name: "users",
+            primary_key: 1,
+            fields: &[
+                crate::apsa::db::FieldDescriptor { id: 1, name: "id", kind: crate::apsa::db::FieldKind::Uuid, is_optional: false, default: ::core::option::Option::None },
+                crate::apsa::db::FieldDescriptor { id: 2, name: "email", kind: crate::apsa::db::FieldKind::Str, is_optional: false, default: ::core::option::Option::None },
+                crate::apsa::db::FieldDescriptor { id: 3, name: "created", kind: crate::apsa::db::FieldKind::Time, is_optional: false, default: ::core::option::Option::None },
+            ],
+            indexes: INDEXES,
+            buckets: BUCKETS,
+            references: REFERENCES,
+        };
 
-        pub const INDEXES: &[super::IndexDescriptor] = &[
+        pub const INDEXES: &[crate::apsa::db::IndexDescriptor] = &[
         ];
 
-        pub const BUCKETS: &[super::BucketDescriptor] = &[
+        pub const BUCKETS: &[crate::apsa::db::BucketDescriptor] = &[
         ];
 
-        pub const REFERENCES: &[super::ReferenceDescriptor] = &[
+        pub const REFERENCES: &[crate::apsa::db::ReferenceDescriptor] = &[
         ];
 
         #[derive(Debug, Clone, PartialEq)]
@@ -255,6 +254,44 @@ pub mod db {
         }
 
 
+        impl crate::apsa::db::Table for Row {
+            type NewRow = NewRow;
+            type Patch = Patch;
+            type Key = crate::apsa::Uuid;
+
+            const DESCRIPTOR: crate::apsa::db::TableDescriptor = TABLE;
+
+            fn key(&self) -> Self::Key {
+                self.id
+            }
+
+            fn from_new(row: NewRow) -> Self {
+                Self {
+                    id: row.id,
+                    email: row.email,
+                    created: row.created,
+                }
+            }
+
+            fn apply_patch(&mut self, patch: Patch) -> crate::apsa::db::Result<()> {
+                if let ::core::option::Option::Some(value) = patch.email {
+                    self.email = value;
+                }
+                if let ::core::option::Option::Some(value) = patch.created {
+                    self.created = value;
+                }
+                ::core::result::Result::Ok(())
+            }
+
+            fn index_entries(&self) -> crate::apsa::db::Result<::std::vec::Vec<crate::apsa::db::IndexEntry>> {
+                crate::apsa::db::index_entries(self, &TABLE)
+            }
+
+            fn reference_entries(&self) -> crate::apsa::db::Result<::std::vec::Vec<crate::apsa::db::ReferenceEntry>> {
+                crate::apsa::db::reference_entries(self, &TABLE)
+            }
+        }
+
         pub fn get(reader: &impl crate::apsa::db::Reader, key: &crate::apsa::Uuid) -> crate::apsa::db::Result<::core::option::Option<Row>> {
             crate::apsa::db::get(reader, &TABLE, key)
         }
@@ -289,49 +326,66 @@ pub mod db {
     }
 
     pub mod posts {
-        pub const TABLE: super::TableDescriptor = super::TableDescriptor { name: "posts", primary_key: "id" };
+        pub const TABLE: crate::apsa::db::TableDescriptor = crate::apsa::db::TableDescriptor {
+            name: "posts",
+            primary_key: 1,
+            fields: &[
+                crate::apsa::db::FieldDescriptor { id: 1, name: "id", kind: crate::apsa::db::FieldKind::Uuid, is_optional: false, default: ::core::option::Option::None },
+                crate::apsa::db::FieldDescriptor { id: 2, name: "author", kind: crate::apsa::db::FieldKind::Uuid, is_optional: false, default: ::core::option::Option::None },
+                crate::apsa::db::FieldDescriptor { id: 3, name: "slug", kind: crate::apsa::db::FieldKind::Str, is_optional: false, default: ::core::option::Option::None },
+                crate::apsa::db::FieldDescriptor { id: 4, name: "title", kind: crate::apsa::db::FieldKind::Str, is_optional: false, default: ::core::option::Option::None },
+                crate::apsa::db::FieldDescriptor { id: 5, name: "state", kind: crate::apsa::db::FieldKind::Enum, is_optional: false, default: ::core::option::Option::Some(&[0]) },
+                crate::apsa::db::FieldDescriptor { id: 6, name: "created", kind: crate::apsa::db::FieldKind::Time, is_optional: false, default: ::core::option::Option::None },
+                crate::apsa::db::FieldDescriptor { id: 7, name: "changed", kind: crate::apsa::db::FieldKind::Time, is_optional: false, default: ::core::option::Option::None },
+                crate::apsa::db::FieldDescriptor { id: 8, name: "cover", kind: crate::apsa::db::FieldKind::Bytes, is_optional: true, default: ::core::option::Option::None },
+                crate::apsa::db::FieldDescriptor { id: 9, name: "tags", kind: crate::apsa::db::FieldKind::Vec(&crate::apsa::db::FieldKind::Str), is_optional: false, default: ::core::option::Option::None },
+            ],
+            indexes: INDEXES,
+            buckets: BUCKETS,
+            references: REFERENCES,
+        };
 
-        pub const INDEXES: &[super::IndexDescriptor] = &[
-            super::IndexDescriptor {
+        pub const INDEXES: &[crate::apsa::db::IndexDescriptor] = &[
+            crate::apsa::db::IndexDescriptor {
                 name: "by_slug",
                 keys: &[
-                    super::IndexKeyDescriptor { field: "slug", is_multi: false },
+                    crate::apsa::db::IndexKeyDescriptor { field: 3, is_multi: false },
                 ],
                 is_unique: true,
             },
-            super::IndexDescriptor {
+            crate::apsa::db::IndexDescriptor {
                 name: "by_author",
                 keys: &[
-                    super::IndexKeyDescriptor { field: "author", is_multi: false },
-                    super::IndexKeyDescriptor { field: "created", is_multi: false },
+                    crate::apsa::db::IndexKeyDescriptor { field: 2, is_multi: false },
+                    crate::apsa::db::IndexKeyDescriptor { field: 6, is_multi: false },
                 ],
                 is_unique: false,
             },
-            super::IndexDescriptor {
+            crate::apsa::db::IndexDescriptor {
                 name: "by_feed",
                 keys: &[
-                    super::IndexKeyDescriptor { field: "state", is_multi: false },
-                    super::IndexKeyDescriptor { field: "changed", is_multi: false },
+                    crate::apsa::db::IndexKeyDescriptor { field: 5, is_multi: false },
+                    crate::apsa::db::IndexKeyDescriptor { field: 7, is_multi: false },
                 ],
                 is_unique: false,
             },
-            super::IndexDescriptor {
+            crate::apsa::db::IndexDescriptor {
                 name: "by_tag",
                 keys: &[
-                    super::IndexKeyDescriptor { field: "tags", is_multi: true },
-                    super::IndexKeyDescriptor { field: "changed", is_multi: false },
+                    crate::apsa::db::IndexKeyDescriptor { field: 9, is_multi: true },
+                    crate::apsa::db::IndexKeyDescriptor { field: 7, is_multi: false },
                 ],
                 is_unique: false,
             },
         ];
 
-        pub const BUCKETS: &[super::BucketDescriptor] = &[
-            super::BucketDescriptor { name: "body", key: "id", max_bytes: ::core::option::Option::Some(4194304) },
-            super::BucketDescriptor { name: "preview", key: "id", max_bytes: ::core::option::Option::Some(524288) },
+        pub const BUCKETS: &[crate::apsa::db::BucketDescriptor] = &[
+            crate::apsa::db::BucketDescriptor { name: "body", key: 1, max_bytes: ::core::option::Option::Some(4194304) },
+            crate::apsa::db::BucketDescriptor { name: "preview", key: 1, max_bytes: ::core::option::Option::Some(524288) },
         ];
 
-        pub const REFERENCES: &[super::ReferenceDescriptor] = &[
-            super::ReferenceDescriptor { field: "author", table: "users", key: "id", cascade: true },
+        pub const REFERENCES: &[crate::apsa::db::ReferenceDescriptor] = &[
+            crate::apsa::db::ReferenceDescriptor { field: 2, table: "users", key: "id", cascade: true },
         ];
 
         #[derive(Debug, Clone, PartialEq)]
@@ -561,6 +615,68 @@ pub mod db {
         }
 
 
+        impl crate::apsa::db::Table for Row {
+            type NewRow = NewRow;
+            type Patch = Patch;
+            type Key = crate::apsa::Uuid;
+
+            const DESCRIPTOR: crate::apsa::db::TableDescriptor = TABLE;
+
+            fn key(&self) -> Self::Key {
+                self.id
+            }
+
+            fn from_new(row: NewRow) -> Self {
+                Self {
+                    id: row.id,
+                    author: row.author,
+                    slug: row.slug,
+                    title: row.title,
+                    state: super::super::PostState::Draft,
+                    created: row.created,
+                    changed: row.changed,
+                    cover: ::core::option::Option::None,
+                    tags: ::core::default::Default::default(),
+                }
+            }
+
+            fn apply_patch(&mut self, patch: Patch) -> crate::apsa::db::Result<()> {
+                if let ::core::option::Option::Some(value) = patch.author {
+                    self.author = value;
+                }
+                if let ::core::option::Option::Some(value) = patch.slug {
+                    self.slug = value;
+                }
+                if let ::core::option::Option::Some(value) = patch.title {
+                    self.title = value;
+                }
+                if let ::core::option::Option::Some(value) = patch.state {
+                    self.state = value;
+                }
+                if let ::core::option::Option::Some(value) = patch.created {
+                    self.created = value;
+                }
+                if let ::core::option::Option::Some(value) = patch.changed {
+                    self.changed = value;
+                }
+                if let ::core::option::Option::Some(value) = patch.cover {
+                    self.cover = value;
+                }
+                if let ::core::option::Option::Some(value) = patch.tags {
+                    self.tags = value;
+                }
+                ::core::result::Result::Ok(())
+            }
+
+            fn index_entries(&self) -> crate::apsa::db::Result<::std::vec::Vec<crate::apsa::db::IndexEntry>> {
+                crate::apsa::db::index_entries(self, &TABLE)
+            }
+
+            fn reference_entries(&self) -> crate::apsa::db::Result<::std::vec::Vec<crate::apsa::db::ReferenceEntry>> {
+                crate::apsa::db::reference_entries(self, &TABLE)
+            }
+        }
+
         pub fn get(reader: &impl crate::apsa::db::Reader, key: &crate::apsa::Uuid) -> crate::apsa::db::Result<::core::option::Option<Row>> {
             crate::apsa::db::get(reader, &TABLE, key)
         }
@@ -610,7 +726,7 @@ pub mod db {
         }
 
         pub mod body {
-            pub const BUCKET: super::super::BucketDescriptor = super::super::BucketDescriptor { name: "body", key: "id", max_bytes: ::core::option::Option::Some(4194304) };
+            pub const BUCKET: crate::apsa::db::BucketDescriptor = crate::apsa::db::BucketDescriptor { name: "body", key: 1, max_bytes: ::core::option::Option::Some(4194304) };
 
             pub fn get(reader: &impl crate::apsa::db::Reader, key: &crate::apsa::Uuid) -> crate::apsa::db::Result<::core::option::Option<::std::vec::Vec<u8>>> {
                 crate::apsa::db::bucket_get(reader, &super::TABLE, &BUCKET, key)
@@ -630,7 +746,7 @@ pub mod db {
         }
 
         pub mod preview {
-            pub const BUCKET: super::super::BucketDescriptor = super::super::BucketDescriptor { name: "preview", key: "id", max_bytes: ::core::option::Option::Some(524288) };
+            pub const BUCKET: crate::apsa::db::BucketDescriptor = crate::apsa::db::BucketDescriptor { name: "preview", key: 1, max_bytes: ::core::option::Option::Some(524288) };
 
             pub fn get(reader: &impl crate::apsa::db::Reader, key: &crate::apsa::Uuid) -> crate::apsa::db::Result<::core::option::Option<::std::vec::Vec<u8>>> {
                 crate::apsa::db::bucket_get(reader, &super::TABLE, &BUCKET, key)
@@ -651,9 +767,17 @@ pub mod db {
     }
 
     pub mod jobs {
-        pub const SEND_WELCOME: super::JobDescriptor = super::JobDescriptor { queue: "Jobs", job: "SendWelcome", ordinal: 1, priority: 1, lease_ms: 60000, max_retries: 5, dedup_field: ::core::option::Option::Some("user_id") };
+        pub const SEND_WELCOME: crate::apsa::db::JobDescriptor = crate::apsa::db::JobDescriptor { queue: "Jobs", job: "SendWelcome", ordinal: 1, priority: crate::apsa::db::Priority::Normal, lease_ms: 60000, max_retries: 5, backoff_ms: 1_000, max_backoff_ms: 3_600_000, dedup_field: ::core::option::Option::Some(1) };
 
-        pub const MAKE_THUMBNAIL: super::JobDescriptor = super::JobDescriptor { queue: "Jobs", job: "MakeThumbnail", ordinal: 2, priority: 1, lease_ms: 300000, max_retries: 3, dedup_field: ::core::option::Option::Some("post_id") };
+        pub const MAKE_THUMBNAIL: crate::apsa::db::JobDescriptor = crate::apsa::db::JobDescriptor { queue: "Jobs", job: "MakeThumbnail", ordinal: 2, priority: crate::apsa::db::Priority::Normal, lease_ms: 300000, max_retries: 3, backoff_ms: 1_000, max_backoff_ms: 3_600_000, dedup_field: ::core::option::Option::Some(1) };
+
+        pub const QUEUE: crate::apsa::db::QueueDescriptor = crate::apsa::db::QueueDescriptor {
+            name: "Jobs",
+            jobs: &[
+                SEND_WELCOME,
+                MAKE_THUMBNAIL,
+            ],
+        };
 
         #[derive(Debug, Clone, PartialEq)]
         pub struct SendWelcome {
@@ -696,6 +820,14 @@ pub mod db {
         }
 
 
+        impl crate::apsa::db::Job for SendWelcome {
+            const DESCRIPTOR: crate::apsa::db::JobDescriptor = SEND_WELCOME;
+
+            fn dedup_key(&self) -> ::core::option::Option<::std::vec::Vec<u8>> {
+                ::core::option::Option::Some(crate::apsa::codec::to_vec(&self.user_id))
+            }
+        }
+
         #[derive(Debug, Clone, PartialEq)]
         pub struct MakeThumbnail {
             pub post_id: crate::apsa::Uuid,
@@ -737,20 +869,28 @@ pub mod db {
         }
 
 
+        impl crate::apsa::db::Job for MakeThumbnail {
+            const DESCRIPTOR: crate::apsa::db::JobDescriptor = MAKE_THUMBNAIL;
+
+            fn dedup_key(&self) -> ::core::option::Option<::std::vec::Vec<u8>> {
+                ::core::option::Option::Some(crate::apsa::codec::to_vec(&self.post_id))
+            }
+        }
+
         pub fn send_welcome(tx: &mut crate::apsa::db::WriteTx<'_>, job: SendWelcome) -> crate::apsa::db::Result<crate::apsa::db::PushOutcome> {
-            crate::apsa::db::push(tx, &SEND_WELCOME, job, ::core::default::Default::default())
+            crate::apsa::db::push(tx, job)
         }
 
         pub fn send_welcome_with(tx: &mut crate::apsa::db::WriteTx<'_>, job: SendWelcome, options: crate::apsa::db::PushOptions) -> crate::apsa::db::Result<crate::apsa::db::PushOutcome> {
-            crate::apsa::db::push(tx, &SEND_WELCOME, job, options)
+            crate::apsa::db::push_with(tx, job, options)
         }
 
         pub fn make_thumbnail(tx: &mut crate::apsa::db::WriteTx<'_>, job: MakeThumbnail) -> crate::apsa::db::Result<crate::apsa::db::PushOutcome> {
-            crate::apsa::db::push(tx, &MAKE_THUMBNAIL, job, ::core::default::Default::default())
+            crate::apsa::db::push(tx, job)
         }
 
         pub fn make_thumbnail_with(tx: &mut crate::apsa::db::WriteTx<'_>, job: MakeThumbnail, options: crate::apsa::db::PushOptions) -> crate::apsa::db::Result<crate::apsa::db::PushOutcome> {
-            crate::apsa::db::push(tx, &MAKE_THUMBNAIL, job, options)
+            crate::apsa::db::push_with(tx, job, options)
         }
 
         pub fn health(reader: &impl crate::apsa::db::Reader) -> crate::apsa::db::Result<crate::apsa::db::QueueHealth> {
@@ -781,6 +921,48 @@ pub mod db {
             pub fn poll_interval_ms(mut self, interval_ms: u64) -> Self {
                 self.poll_interval_ms = interval_ms;
                 self
+            }
+        }
+
+        impl<W: JobsWorker> crate::apsa::db::Worker for JobsRunner<W> {
+            fn run(self, store: crate::apsa::db::Store, executor: ::std::sync::Arc<crate::apsa::db::Executor<'static>>, shutdown: crate::apsa::db::Shutdown) -> ::core::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ()> + ::core::marker::Send>> {
+                let dispatch = Dispatch { worker: self.worker };
+                let runner = crate::apsa::db::QueueRunner::new(&QUEUE, dispatch).concurrency(self.concurrency).poll_interval_ms(self.poll_interval_ms);
+                ::std::boxed::Box::pin(crate::apsa::db::Worker::run(runner, store, executor, shutdown))
+            }
+        }
+
+        struct Dispatch<W> {
+            worker: W,
+        }
+
+        impl<W: JobsWorker> crate::apsa::db::QueueWorker for Dispatch<W> {
+            fn dispatch(&self, cx: crate::apsa::db::JobCx, ordinal: u16, payload: crate::apsa::db::QueuePayload) -> ::core::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = crate::apsa::db::JobResult> + ::core::marker::Send + '_>> {
+                ::std::boxed::Box::pin(async move {
+                    match ordinal {
+                        1u16 => {
+                            let job: SendWelcome = match crate::apsa::codec::from_slice(&payload) {
+                                ::core::result::Result::Ok(job) => job,
+                                ::core::result::Result::Err(error) => {
+                                    return ::core::result::Result::Err(crate::apsa::db::JobError::Fatal { reason: ::std::string::ToString::to_string(&error) });
+                                }
+                            };
+                            self.worker.send_welcome(&cx, job).await
+                        }
+                        2u16 => {
+                            let job: MakeThumbnail = match crate::apsa::codec::from_slice(&payload) {
+                                ::core::result::Result::Ok(job) => job,
+                                ::core::result::Result::Err(error) => {
+                                    return ::core::result::Result::Err(crate::apsa::db::JobError::Fatal { reason: ::std::string::ToString::to_string(&error) });
+                                }
+                            };
+                            self.worker.make_thumbnail(&cx, job).await
+                        }
+                        other => {
+                            ::core::result::Result::Err(crate::apsa::db::JobError::Fatal { reason: ::std::format!("unknown job ordinal {other}") })
+                        }
+                    }
+                })
             }
         }
     }

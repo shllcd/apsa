@@ -105,10 +105,14 @@ pub fn plan(previous: &Snapshot, current: &Snapshot, version: u64) -> MigrationP
 fn diff_table(name: &str, old: &Table, new: &Table, steps: &mut Vec<Step>) {
     let old_fields: BTreeMap<u16, _> = old.fields.iter().map(|field| (field.id, field)).collect();
     let new_fields: BTreeMap<u16, _> = new.fields.iter().map(|field| (field.id, field)).collect();
+    let mut needs_transform = false;
 
     for (id, field) in &old_fields {
         match new_fields.get(id) {
-            None => steps.push(Step::DropField { table: name.to_owned(), field: field.name.clone(), id: *id }),
+            None => {
+                steps.push(Step::DropField { table: name.to_owned(), field: field.name.clone(), id: *id });
+                needs_transform = true;
+            }
             Some(next) => {
                 if field.ty != next.ty {
                     steps.push(Step::ChangeField {
@@ -116,12 +120,14 @@ fn diff_table(name: &str, old: &Table, new: &Table, steps: &mut Vec<Step>) {
                         field: next.name.clone(),
                         detail: format!("{} -> {}", field.ty, next.ty),
                     });
+                    needs_transform = true;
                 } else if field.default != next.default {
                     steps.push(Step::ChangeField {
                         table: name.to_owned(),
                         field: next.name.clone(),
                         detail: "default changed".to_owned(),
                     });
+                    needs_transform = true;
                 }
             }
         }
@@ -131,9 +137,10 @@ fn diff_table(name: &str, old: &Table, new: &Table, steps: &mut Vec<Step>) {
             continue;
         }
         steps.push(Step::AddField { table: name.to_owned(), field: field.name.clone(), id: *id });
-        if field.default.is_none() && !field.ty.is_optional() {
-            steps.push(Step::TransformRows { table: name.to_owned() });
-        }
+        needs_transform = true;
+    }
+    if needs_transform {
+        steps.push(Step::TransformRows { table: name.to_owned() });
     }
 
     let old_indexes: BTreeSet<&str> = old.indexes.iter().map(|index| index.name.as_str()).collect();
@@ -226,13 +233,13 @@ fn render_step(step: &Step) -> String {
         Step::TransformRows { table } => {
             format!("        tx.transform_rows({}, |_row| ::core::result::Result::Ok(()))?;\n", rust_string(table))
         }
+        Step::AddQueue { queue } => format!("        tx.create_queue({})?;\n", rust_string(queue)),
+        Step::DropQueue { queue } => format!("        tx.drop_queue({})?;\n", rust_string(queue)),
         Step::AddField { .. }
         | Step::DropField { .. }
         | Step::ChangeField { .. }
         | Step::AddReference { .. }
         | Step::DropReference { .. }
-        | Step::AddQueue { .. }
-        | Step::DropQueue { .. }
         | Step::AddJob { .. }
         | Step::DropJob { .. } => String::new(),
     }

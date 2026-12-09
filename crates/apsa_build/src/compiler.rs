@@ -155,7 +155,13 @@ impl Compiler {
         let mut files = Vec::new();
         if self.config.emit_rust {
             for index in 0..program.modules.len() {
-                let mut file = crate::rust::module_file(program, index, &self.config.crate_path, self.config.emit_database)?;
+                let mut file = crate::rust::module_file(
+                    program,
+                    index,
+                    &self.config.crate_path,
+                    self.config.emit_database,
+                    self.config.next_migration_version.saturating_sub(1),
+                )?;
                 file.root = self.config.out_dir.clone();
                 files.push(file);
             }

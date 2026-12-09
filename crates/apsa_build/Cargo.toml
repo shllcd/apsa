@@ -12,6 +12,7 @@ default = []
 ts = []
 
 [dependencies]
+apsa_codec.workspace = true
 apsa_idl.workspace = true
 proc-macro2.workspace = true
 serde.workspace = true
@@ -20,6 +21,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 apsa_codec = { workspace = true, features = ["bytes", "uuid"] }
+apsa_db.workspace = true
 apsa_wire.workspace = true
 bytes.workspace = true
 futures-lite.workspace = true

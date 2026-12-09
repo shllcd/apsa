@@ -57,12 +57,12 @@ fn added_required_field_requires_a_row_transform() {
 }
 
 #[test]
-fn added_optional_field_needs_no_row_transform() {
+fn added_optional_field_rewrites_rows() {
     let dir = case("optional");
     let next = "namespace app;\ntable users pk=id { 1: id: uuid; 2: email: string; 3: age: u32?; }\n";
     write(&dir, next);
     let plan = build_plan(&dir, &snapshot(V1), 2);
-    assert!(!plan.steps.contains(&Step::TransformRows { table: "users".to_owned() }), "{plan:?}");
+    assert!(plan.steps.contains(&Step::TransformRows { table: "users".to_owned() }), "{plan:?}");
 }
 
 #[test]
@@ -97,6 +97,21 @@ fn queue_changes_are_planned() {
     write(&dir, new);
     let plan = build_plan(&dir, &snapshot(old), 2);
     assert!(plan.steps.contains(&Step::AddJob { queue: "Jobs".to_owned(), job: "Cleanup".to_owned() }), "{plan:?}");
+    assert!(!plan.render("cleanup").expect("render").contents.contains("tx.create_queue"));
+}
+
+#[test]
+fn added_and_dropped_queues_render_ddl_calls() {
+    let dir = case("queue-ddl");
+    let old = "namespace app;\nqueue Jobs { job Welcome @1 { 1: id: uuid; }; }\n";
+    let new = "namespace app;\nqueue Mail { job Welcome @1 { 1: id: uuid; }; }\n";
+    write(&dir, new);
+    let plan = build_plan(&dir, &snapshot(old), 2);
+    assert!(plan.steps.contains(&Step::DropQueue { queue: "Jobs".to_owned() }), "{plan:?}");
+    assert!(plan.steps.contains(&Step::AddQueue { queue: "Mail".to_owned() }), "{plan:?}");
+    let skeleton = plan.render("move_queue").expect("render");
+    assert!(skeleton.contents.contains("tx.create_queue(\"Mail\")?;"), "{}", skeleton.contents);
+    assert!(skeleton.contents.contains("tx.drop_queue(\"Jobs\")?;"), "{}", skeleton.contents);
 }
 
 #[test]
