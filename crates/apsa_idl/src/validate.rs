@@ -4,6 +4,14 @@ use crate::diagnostic::catalog::Code;
 use crate::diagnostic::{Edit, Report, Span};
 use crate::schema::{Annotation, AnnotationKind, DefaultValue, Field, Item, Job, Method, ReservedId, Schema, Struct, Table, Ty, Union};
 
+fn multi_item(ty: &Ty) -> Option<&Ty> {
+    match ty {
+        Ty::List(item) => Some(item),
+        Ty::Vec { item, .. } => Some(item),
+        _ => None,
+    }
+}
+
 pub(crate) fn validate(schema: &Schema) -> Vec<Report> {
     let mut validator = Validator { schema, reports: Vec::new() };
     validator.run();
@@ -145,12 +153,18 @@ impl Validator<'_> {
         self.check_fields(&subject, &table.fields, &table.reserved, &[]);
         self.check_database_graph(&subject, &table.fields);
 
-        if table.fields.iter().all(|field| field.name != table.primary_key) {
-            self.reports.push(
+        match table.fields.iter().find(|field| field.name == table.primary_key) {
+            None => self.reports.push(
                 Report::new(Code::TablePrimaryKeyUnknown, table.primary_key_span)
                     .arg("subject", subject.clone())
                     .arg("key", table.primary_key.clone()),
-            );
+            ),
+            Some(field) if !self.is_orderable_key(&field.ty) => self.reports.push(
+                Report::new(Code::TablePrimaryKeyNotOrderable, field.ty_span)
+                    .arg("subject", subject.clone())
+                    .arg("key", table.primary_key.clone()),
+            ),
+            Some(_) => {}
         }
 
         let mut index_names: BTreeSet<&str> = BTreeSet::new();
@@ -175,9 +189,27 @@ impl Validator<'_> {
                             .arg("field", key.field.clone()),
                     ),
                     Some(field) => {
-                        if key.is_multi && !matches!(field.ty, Ty::List(_) | Ty::Vec { .. }) {
+                        let key_ty = if key.is_multi {
+                            match multi_item(&field.ty) {
+                                Some(item) => Some(item),
+                                None => {
+                                    self.reports.push(
+                                        Report::new(Code::IndexScalarMulti, key.span)
+                                            .arg("subject", subject.clone())
+                                            .arg("name", index.name.clone())
+                                            .arg("field", key.field.clone()),
+                                    );
+                                    None
+                                }
+                            }
+                        } else {
+                            Some(&field.ty)
+                        };
+                        if let Some(key_ty) = key_ty
+                            && !self.is_orderable_key(key_ty)
+                        {
                             self.reports.push(
-                                Report::new(Code::IndexScalarMulti, key.span)
+                                Report::new(Code::IndexKeyNotOrderable, key.span)
                                     .arg("subject", subject.clone())
                                     .arg("name", index.name.clone())
                                     .arg("field", key.field.clone()),
@@ -631,6 +663,29 @@ impl Validator<'_> {
 
     fn check_rpc_graph(&mut self, subject: &str, ty: &Ty, span: Span, seen: &mut BTreeSet<String>) {
         self.walk_graph(ty, seen, &GraphLayer::Rpc, subject, span);
+    }
+
+    fn is_orderable_key(&self, ty: &Ty) -> bool {
+        match ty {
+            Ty::Bool
+            | Ty::U8
+            | Ty::U16
+            | Ty::U32
+            | Ty::U64
+            | Ty::I8
+            | Ty::I16
+            | Ty::I32
+            | Ty::I64
+            | Ty::F32
+            | Ty::F64
+            | Ty::Uuid
+            | Ty::Time
+            | Ty::Bytes
+            | Ty::Str { .. } => true,
+            Ty::Optional { inner, .. } => self.is_orderable_key(inner),
+            Ty::Named { name, .. } => matches!(self.schema.item(name), Some(Item::Enum(_))),
+            Ty::List(_) | Ty::Vec { .. } | Ty::Map { .. } => false,
+        }
     }
 
     fn check_database_graph(&mut self, subject: &str, fields: &[Field]) {

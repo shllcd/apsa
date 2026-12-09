@@ -555,6 +555,26 @@ catalog! {
         fix: None,
         example: Pair { bad: "namespace app;\ntable T pk=id {\n  1: id: uuid;\n  index by_id (id[]);\n}\n", good: "namespace app;\ntable T pk=id {\n  1: id: uuid;\n  index by_id (id);\n}\n" },
     }
+    IndexKeyNotOrderable {
+        name: "INDEX_KEY_NOT_ORDERABLE",
+        severity: Error,
+        title: "Index key is not orderable",
+        message: "{subject}: index `{name}` uses field `{field}`, whose type cannot be ordered.",
+        explanation: "Rows are sorted by encoded key bytes, so key parts must be scalars, enums or optional scalars; structs, unions, maps and lists cannot be key parts.",
+        repair: "Index an orderable field, or change the field's type.",
+        fix: None,
+        example: Pair { bad: "namespace app;\nstruct Meta {\n  1: value: str;\n}\ntable T pk=id {\n  1: id: uuid;\n  2: meta: Meta;\n  index by_meta (meta);\n}\n", good: "namespace app;\ntable T pk=id {\n  1: id: uuid;\n  2: name: str;\n  index by_name (name);\n}\n" },
+    }
+    TablePrimaryKeyNotOrderable {
+        name: "TABLE_PRIMARY_KEY_NOT_ORDERABLE",
+        severity: Error,
+        title: "Primary key is not orderable",
+        message: "{subject}: primary key `{key}` has a type that cannot be ordered.",
+        explanation: "Rows are sorted by encoded key bytes, so the primary key must be a scalar, an enum or an optional scalar.",
+        repair: "Use an orderable field as the primary key.",
+        fix: None,
+        example: Pair { bad: "namespace app;\nstruct Meta {\n  1: value: str;\n}\ntable T pk=meta {\n  1: meta: Meta;\n}\n", good: "namespace app;\ntable T pk=id {\n  1: id: uuid;\n}\n" },
+    }
     DuplicateBucket {
         name: "DUPLICATE_BUCKET",
         severity: Error,

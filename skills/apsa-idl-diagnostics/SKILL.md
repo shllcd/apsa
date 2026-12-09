@@ -1556,6 +1556,80 @@ table T pk=id {
 }
 ```
 
+## INDEX_KEY_NOT_ORDERABLE
+
+**Index key is not orderable** · severity `error`
+
+> {subject}: index `{name}` uses field `{field}`, whose type cannot be ordered.
+
+`data` keys: `field`, `name`, `subject`
+
+Automatic fix: no
+
+Rows are sorted by encoded key bytes, so key parts must be scalars, enums or optional scalars; structs, unions, maps and lists cannot be key parts.
+
+**Repair:** Index an orderable field, or change the field's type.
+
+Before:
+
+```apsa
+namespace app;
+struct Meta {
+  1: value: str;
+}
+table T pk=id {
+  1: id: uuid;
+  2: meta: Meta;
+  index by_meta (meta);
+}
+```
+
+After:
+
+```apsa
+namespace app;
+table T pk=id {
+  1: id: uuid;
+  2: name: str;
+  index by_name (name);
+}
+```
+
+## TABLE_PRIMARY_KEY_NOT_ORDERABLE
+
+**Primary key is not orderable** · severity `error`
+
+> {subject}: primary key `{key}` has a type that cannot be ordered.
+
+`data` keys: `key`, `subject`
+
+Automatic fix: no
+
+Rows are sorted by encoded key bytes, so the primary key must be a scalar, an enum or an optional scalar.
+
+**Repair:** Use an orderable field as the primary key.
+
+Before:
+
+```apsa
+namespace app;
+struct Meta {
+  1: value: str;
+}
+table T pk=meta {
+  1: meta: Meta;
+}
+```
+
+After:
+
+```apsa
+namespace app;
+table T pk=id {
+  1: id: uuid;
+}
+```
+
 ## DUPLICATE_BUCKET
 
 **Duplicate bucket** · severity `error`
